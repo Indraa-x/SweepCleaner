@@ -140,26 +140,6 @@ func stroke(dc uintptr, c uint32, width int, pts ...int) {
 	selectObj.Call(dc, o)
 	deleteObj.Call(p)
 }
-func glyph(dc uintptr, kind, x, y int, c uint32) {
-	switch kind {
-	case 0: // browser
-		stroke(dc, c, 2, x+1, y+4, x+21, y+4, x+21, y+20, x+1, y+20, x+1, y+4)
-		stroke(dc, c, 1, x+2, y+9, x+20, y+9)
-	case 1:
-		stroke(dc, c, 2, x+12, y+1, x+3, y+13, x+10, y+13, x+8, y+23, x+20, y+9, x+13, y+9, x+12, y+1)
-	case 2:
-		stroke(dc, c, 2, x+2, y+4, x+22, y+4, x+22, y+18, x+2, y+18, x+2, y+4)
-		stroke(dc, c, 2, x+12, y+18, x+12, y+22, x+5, y+22, x+19, y+22)
-	case 3:
-		for _, a := range [][2]int{{1, 2}, {13, 2}, {1, 14}, {13, 14}} {
-			rounded(dc, x+a[0], y+a[1], 9, 9, 3, c, c)
-		}
-	case 4:
-		stroke(dc, c, 2, x+5, y+6, x+20, y+6, x+18, y+22, x+7, y+22, x+5, y+6)
-		stroke(dc, c, 2, x+2, y+6, x+23, y+6)
-		stroke(dc, c, 2, x+9, y+3, x+15, y+3)
-	}
-}
 
 type paintStruct struct {
 	DC                 uintptr
@@ -406,22 +386,17 @@ func renderSummary(dc uintptr, p palette) {
 	txt(dc, label, 56, 128, 490, 23, subFont, p.muted, 0)
 	txt(dc, value, 53, 152, 470, 61, bigFont, blend(p.card, p.fg, .35+.65*statusMotion), 0)
 	txt(dc, note, 56, 215, 490, 22, smallFont, blend(p.card, p.muted, statusMotion), 0)
-	symbol := p.accent
-	if lastClean {
-		symbol = blend(p.accent, rgb(53, 190, 117), easeOut(completionMotion))
+	iconKind, symbol, iconSize := iconSparkles, p.accent, 32
+	if busy {
+		iconKind = iconScan
 	}
-	halo := blend(p.card, symbol, .10)
-	rounded(dc, 566, 145, 70, 70, 70, halo, halo)
 	if lastClean {
 		v := easeOut(completionMotion)
-		d := int(math.Round(36 + 8*v))
-		rounded(dc, 601-d/2, 180-d/2, d, d, d, symbol, symbol)
-		stroke(dc, blend(symbol, p.accentText, v), 3, 590, 180, 598, 188, 612, 173)
-	} else {
-		rounded(dc, 588, 165, 26, 25, 9, symbol, symbol)
-		rounded(dc, 592, 157, 18, 11, 7, symbol, symbol)
-		stroke(dc, p.accentText, 2, 594, 178, 600, 184, 609, 174)
+		iconKind = iconCheck
+		symbol = blend(p.accent, blend(rgb(0, 126, 91), rgb(82, 219, 158), themeMotion), v)
+		iconSize = 28 + int(math.Round(6*v))
 	}
+	iconTile(dc, iconKind, 569, 148, 64, iconSize, p.card, symbol)
 	if busy {
 		renderProgress(dc, p)
 	}
@@ -454,7 +429,7 @@ func renderBody(dc uintptr, p palette) {
 		txt(dc, "Seus dados ficam intactos", 52, 424, 590, 25, boldFont, p.fg, 0)
 		txt(dc, "O alvo são pastas conhecidas de cache, não cookies ou senhas.", 52, 455, 590, 25, smallFont, p.muted, 0)
 	}
-	txt(dc, "SweepCleaner  •  6.7", 36, 602, 275, 28, smallFont, p.muted, 4|32)
+	txt(dc, "SweepCleaner  •  6.8", 36, 602, 275, 28, smallFont, p.muted, 4|32)
 }
 func renderDetail(dc uintptr, p palette) {
 	fillRect(dc, 36, 562, 630, 25, p.bg)
@@ -519,9 +494,7 @@ func renderControl(d *drawItem, graphics uintptr) {
 		fillRect(dc, 0, 0, w, h, p.bg)
 		bg := blend(p.card, p.hover, math.Max(hover*.60, press*.9))
 		rounded(dc, 1, 1, w-2, h-2, 30, bg, bg)
-		iconBg := blend(bg, p.accent, .10)
-		rounded(dc, 12, 8, 34, 34, 34, iconBg, iconBg)
-		glyph(dc, i, 17, 13, p.accent)
+		iconTile(dc, categoryIcons[i], 12, 8, 34, 22, bg, p.accent)
 		txt(dc, cats[i].name, 57, 5, w-253, 23, font, p.fg, 0)
 		descs := []string{"Chrome, Edge, Firefox, Brave e outros", "Cache DirectX", "NVIDIA, AMD e Intel", "Discord e variantes", "Sem alteração há mais de 7 dias"}
 		txt(dc, descs[i], 57, 26, w-253, 20, smallFont, p.muted, 0)
@@ -558,22 +531,6 @@ func renderControl(d *drawItem, graphics uintptr) {
 		fg = p.accentText
 		label = "Limpar selecionados"
 	}
-	if id == idMotion {
-		label = "Reduzir movimento"
-		if reduceMotion {
-			label = "Restaurar movimento"
-		}
-		bg = p.soft
-		edge = bg
-	}
-	if id == 103 {
-		label = "Tema escuro"
-		if dark {
-			label = "Tema claro"
-		}
-		bg = p.card
-		edge = p.card
-	}
 	if id == idScan && busy {
 		label = "Aguarde…"
 	}
@@ -587,14 +544,17 @@ func renderControl(d *drawItem, graphics uintptr) {
 	bg = blend(p.soft, bg, en)
 	edge = blend(p.border, edge, en)
 	fg = blend(p.muted, fg, en)
-	back := p.bg
-	if id == 103 || id == idMotion {
-		back = p.card
-	}
-	fillRect(dc, 0, 0, w, h, back)
+	fillRect(dc, 0, 0, w, h, p.bg)
 	inset := int(math.Round(press * 2))
 	rounded(dc, 1+inset, 1+inset, w-2-2*inset, h-2-2*inset, h, bg, bg)
-	txt(dc, label, 0, inset, w, h-2*inset, subFont, fg, 1|4|32)
+	kind, iconX := iconSearch, 32
+	if id == idClean {
+		kind, iconX = iconSparkles, 20
+	} else if busy {
+		kind, iconX = iconScan, 23
+	}
+	drawGlyph(dc, kind, iconX, (h-17)/2, 17, fg)
+	txt(dc, label, iconX+23, inset, w-iconX-26, h-2*inset, subFont, fg, 4|32)
 
 	if focus {
 		roundedFocus(dc, w, h, p.accent)

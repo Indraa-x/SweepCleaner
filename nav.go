@@ -117,31 +117,6 @@ func drawRailIndicator(dc uintptr, p palette) {
 	fillRect(dc, 0, 0, 5, 640, p.sidebar)
 	rounded(dc, 1, indicatorY(), 3, 30, 3, p.accent, p.accent)
 }
-func navGlyph(dc uintptr, i, x, y int, c uint32) {
-	switch i {
-	case 0:
-		stroke(dc, c, 2, x+2, y+11, x+12, y+2, x+22, y+11)
-		stroke(dc, c, 2, x+5, y+10, x+5, y+22, x+10, y+22, x+10, y+15, x+15, y+15, x+15, y+22, x+20, y+22, x+20, y+10)
-	case 1:
-		stroke(dc, c, 2, x+2, y+7, x+12, y+2, x+22, y+7, x+12, y+12, x+2, y+7)
-		stroke(dc, c, 2, x+2, y+12, x+12, y+17, x+22, y+12)
-		stroke(dc, c, 2, x+2, y+17, x+12, y+22, x+22, y+17)
-	case 2:
-		glyph(dc, 1, x, y, c)
-	case 3:
-		glyph(dc, 4, x, y, c)
-	case 4:
-		for k := 0; k < 3; k++ {
-			yy := y + 5 + k*7
-			xx := x + 7
-			if k == 1 {
-				xx = x + 17
-			}
-			stroke(dc, c, 2, x+2, yy, x+22, yy)
-			rounded(dc, xx-3, yy-3, 6, 6, 6, c, c)
-		}
-	}
-}
 func renderNav(d *drawItem, w, h int, p palette, hover, press float64, focus bool) {
 	i := int(d.ID) - idNav
 	dc := d.DC
@@ -152,7 +127,7 @@ func renderNav(d *drawItem, w, h int, p palette, hover, press float64, focus boo
 	inset := int(math.Round(press * 2))
 	rounded(dc, 2+inset, 2+inset, w-4-2*inset, h-4-2*inset, 26, bg, bg)
 	fg := blend(p.muted, p.accent, a)
-	navGlyph(dc, i, (w-24)/2, 9+inset, fg)
+	drawGlyph(dc, navIcons[i], (w-24)/2, 9+inset, 24, fg)
 	txt(dc, pages[i], 5, 35, w-10, 24, smallFont, blend(p.muted, p.fg, a), 1|4|32)
 	if focus {
 		roundedFocus(dc, w, h, p.accent)

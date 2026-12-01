@@ -146,15 +146,12 @@ func renderSettings(dc uintptr, p palette) {
 	rounded(dc, 32, 288, 636, 122, 30, p.card, p.card)
 	fillRect(dc, 94, 348, 548, 1, p.border)
 	rounded(dc, 32, 428, 636, 72, 26, p.card, p.card)
-	rounded(dc, 46, 445, 36, 36, 18, p.soft, p.soft)
-	// shield with a check
-	stroke(dc, p.muted, 2, 64, 451, 74, 455, 73, 466, 64, 475, 55, 466, 54, 455, 64, 451)
-	stroke(dc, p.muted, 2, 59, 462, 63, 466, 69, 459)
+	iconTile(dc, iconShield, 46, 445, 36, 22, p.card, p.accent)
 	txt(dc, "Privacidade e segurança", 94, 439, 540, 24, boldFont, p.fg, 0)
 	txt(dc, "Análise local. Exclusão somente após sua confirmação.", 94, 466, 550, 22, smallFont, p.muted, 0)
 	rounded(dc, 32, 510, 636, 56, 26, p.card, p.card)
 	renderSettingsDetail(dc, p)
-	txt(dc, "SweepCleaner  •  6.7", 36, 605, 630, 24, smallFont, p.muted, 0)
+	txt(dc, "SweepCleaner  •  6.8", 36, 605, 630, 24, smallFont, p.muted, 0)
 }
 func renderSettingsDetail(dc uintptr, p palette) {
 	fillRect(dc, 36, 578, 630, 23, p.bg)
@@ -174,54 +171,33 @@ func renderSettingsControl(d *drawItem, w, h int, p palette, hover, press float6
 	bg := blend(p.card, p.hover, math.Max(hover*.7, press*.85))
 	rounded(dc, 0, 1, w, h-2, 18, bg, bg)
 	var label, desc string
-	kind := 0
+	kind := iconDisplay
 	toggle := -1
 	switch id {
 	case 103:
 		label = "Tema"
 		desc = "Sistema, claro ou escuro"
-		kind = 0
+		kind = iconDisplay
 	case idMotion:
 		label = "Reduzir movimento"
 		desc = "Desativa as animações do aplicativo"
-		kind = 1
+		kind = iconMotion
 		toggle = 0
 	case idAutoScan:
 		label = "Analisar ao abrir"
 		desc = "Verifica os caches ao iniciar o SweepCleaner"
-		kind = 2
+		kind = iconScan
 		toggle = 1
 	case idRemember:
 		label = "Lembrar seleção"
 		desc = "Mantém as categorias escolhidas entre sessões"
-		kind = 3
+		kind = iconBookmark
 		toggle = 2
 	case idReset:
 		label = "Restaurar padrões"
-		kind = 4
+		kind = iconReset
 	}
-	y := (h - 34) / 2
-	rounded(dc, 3, y, 34, 34, 16, p.soft, p.soft)
-	x := 8
-	yy := y + 5
-	switch kind {
-	case 0:
-		rounded(dc, x+2, yy+2, 20, 15, 5, p.muted, p.muted)
-		rounded(dc, x+4, yy+4, 16, 11, 3, p.soft, p.soft)
-		stroke(dc, p.muted, 2, x+12, yy+17, x+12, yy+22, x+6, yy+22, x+18, yy+22)
-	case 1:
-		stroke(dc, p.muted, 2, x+1, yy+8, x+7, yy+8, x+11, yy+3, x+15, yy+18, x+19, yy+12, x+23, yy+12)
-	case 2:
-		stroke(dc, p.muted, 2, x+12, yy+1, x+12, yy+13, x+20, yy+17)
-		rounded(dc, x+1, yy+1, 22, 22, 22, p.muted, p.muted)
-		rounded(dc, x+3, yy+3, 18, 18, 18, p.soft, p.soft)
-		stroke(dc, p.muted, 2, x+12, yy+6, x+12, yy+12, x+17, yy+15)
-	case 3:
-		stroke(dc, p.muted, 2, x+5, yy+3, x+19, yy+3, x+19, yy+22, x+12, yy+17, x+5, yy+22, x+5, yy+3)
-	case 4:
-		stroke(dc, p.muted, 2, x+4, yy+8, x+4, yy+3, x+9, yy+3)
-		stroke(dc, p.muted, 2, x+4, yy+8, x+9, yy+5, x+16, yy+5, x+21, yy+10, x+21, yy+16, x+16, yy+21, x+8, yy+21, x+4, yy+17)
-	}
+	iconTile(dc, kind, 3, (h-34)/2, 34, 22, bg, p.accent)
 	if desc == "" {
 		txt(dc, label, 50, 0, w-100, h, font, p.fg, 4|32)
 	} else {
@@ -239,9 +215,9 @@ func renderSettingsControl(d *drawItem, w, h int, p palette, hover, press float6
 		label := []string{"Sistema", "Claro", "Escuro"}[themeMode]
 		rounded(dc, w-146, (h-34)/2, 134, 34, 34, p.soft, p.soft)
 		txt(dc, label, w-141, 0, 105, h, subFont, p.fg, 1|4|32)
-		stroke(dc, p.muted, 2, w-33, h/2-3, w-28, h/2+2, w-23, h/2-3)
+		drawGlyph(dc, iconChevronDown, w-36, (h-16)/2, 16, p.muted)
 	} else {
-		stroke(dc, p.muted, 2, w-25, h/2-5, w-20, h/2, w-25, h/2+5)
+		drawGlyph(dc, iconChevronRight, w-31, (h-16)/2, 16, p.muted)
 	}
 	if focus {
 		roundedFocus(dc, w, h, p.accent)

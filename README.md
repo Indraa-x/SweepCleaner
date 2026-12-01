@@ -1,4 +1,10 @@
-# SweepCleaner 6.7
+# SweepCleaner 6.8
+
+A versão 6.8 redesenha os ícones em uma grade comum, com traços ajustados ao tamanho e às cores do tema. O painel usa símbolos distintos para espaço recuperável, análise em andamento e limpeza concluída. A navegação, as categorias, os ajustes, a seção de privacidade e os botões de ação também receberam novos símbolos. O ícone usado pelo Windows vem incorporado em seis tamanhos.
+
+Para regenerar o ícone do aplicativo, execute `python make_app_icon.py` e `python make_icon_resource.py` nesta pasta.
+
+## Desempenho introduzido na versão 6.7
 
 A versão 6.7 parte do código da 6.6 e mantém o formato portátil para Windows x64. O temporizador roda sob demanda, usa o tempo monotônico decorrido entre quadros e interrompe os pulsos quando a janela está parada ou minimizada. O resultado da análise chega à janela por mensagem, sem consulta periódica. O desenho reaproveita buffers, objetos e contornos e atualiza regiões independentes, como o indicador lateral, o resumo e a barra de progresso.
 
@@ -27,7 +33,7 @@ Windows 11 x64, portátil, Go e Win32/GDI+. Nova barra lateral com cinco página
 ```powershell
 $env:GOOS='windows'; $env:GOARCH='amd64'; $env:CGO_ENABLED='0'
 $env:GO111MODULE='on'
-go build -trimpath -ldflags='-H windowsgui -s -w' -o SweepCleaner-6.7.exe .
+go build -trimpath -ldflags='-H windowsgui -s -w' -o SweepCleaner-6.8.exe .
 ```
 
 ## Validação das versões anteriores

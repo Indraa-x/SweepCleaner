@@ -1,4 +1,8 @@
-# SweepCleaner 7.3
+# SweepCleaner 7.4
+
+As confirmações e os avisos usam a paleta, a fonte Inter e os botões arredondados da interface. Na confirmação de limpeza, Cancelar recebe o foco inicial e Esc fecha a janela. A limpeza continua dependendo de uma confirmação explícita.
+
+## Correção de pintura introduzida na versão 7.3
 
 Na troca de categorias, o Windows agora reposiciona e mostra ou esconde os controles em um único lote. A pintura do novo painel ocorre depois que o lote termina, sem limpar os botões com a cor padrão do Windows. O layout da 6.9 e a opção de vidro local são preservados.
 
@@ -53,7 +57,7 @@ Windows 11 x64, portátil, Go e Win32/GDI+. Nova barra lateral com cinco página
 ```powershell
 $env:GOOS='windows'; $env:GOARCH='amd64'; $env:CGO_ENABLED='0'
 $env:GO111MODULE='on'
-go build -trimpath -ldflags='-H windowsgui -s -w' -o SweepCleaner-7.3.exe .
+go build -trimpath -ldflags='-H windowsgui -s -w' -o SweepCleaner-7.4.exe .
 ```
 
 ## Validação das versões anteriores

@@ -154,7 +154,7 @@ func renderSettings(dc uintptr, p palette) {
 	txt(dc, "Análise local. Exclusão somente após sua confirmação.", 94, 466, 550, 22, smallFont, p.muted, 0)
 	rounded(dc, 32, 510, 636, 56, 26, p.card, p.card)
 	renderSettingsDetail(dc, p)
-	txt(dc, "SweepCleaner  •  7.3", 36, 605, 630, 24, smallFont, p.muted, 0)
+	txt(dc, "SweepCleaner  •  7.4", 36, 605, 630, 24, smallFont, p.muted, 0)
 }
 func renderSettingsDetail(dc uintptr, p palette) {
 	fillRect(dc, 36, 578, 630, 23, p.bg)

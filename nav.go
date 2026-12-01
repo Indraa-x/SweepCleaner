@@ -86,7 +86,7 @@ func queueControlLayout(changes []controlLayoutChange, i int, visible, moved boo
 }
 
 func layoutPage() {
-	var storage [12]controlLayoutChange
+	var storage [13]controlLayoutChange
 	changes := storage[:0]
 	row := 0
 	for i := range checks {
@@ -103,6 +103,7 @@ func layoutPage() {
 	for _, id := range [...]int{idScan, idClean, 103, idMotion, idAutoScan, idRemember, idReset} {
 		changes = queueControlLayout(changes, controlIndex(id), (id != idScan && id != idClean) == (page == 4), false)
 	}
+	changes = queueControlLayout(changes, controlIndex(idEfficiency), page == 2, false)
 	if len(changes) == 0 {
 		return
 	}

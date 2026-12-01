@@ -27,7 +27,7 @@ var (
 	motionDue                                     time.Time
 	hovered                                       = -1
 	buttonSubclass                                uintptr
-	uiControls                                    [17]controlMotion
+	uiControls                                    [18]controlMotion
 	themeMotion, entrance, statusMotion           float64
 	rowMotion, rowBytes                           [5]float64
 	summaryBytes, targetBytes                     float64
@@ -137,7 +137,7 @@ func initMotion() {
 }
 
 func registerMotionControls() {
-	handles := [...]uintptr{checks[0], checks[1], checks[2], checks[3], checks[4], scanButton, cleanButton, themeButton, navButtons[0], navButtons[1], navButtons[2], navButtons[3], navButtons[4], motionButton, autoScanButton, rememberButton, resetButton}
+	handles := [...]uintptr{checks[0], checks[1], checks[2], checks[3], checks[4], scanButton, cleanButton, themeButton, navButtons[0], navButtons[1], navButtons[2], navButtons[3], navButtons[4], motionButton, autoScanButton, rememberButton, resetButton, efficiencyButton}
 	buttonSubclass = syscall.NewCallback(motionButtonProc)
 	for i, h := range handles {
 		uiControls[i] = controlMotion{window: h, visible: true, enabled: true}
@@ -383,6 +383,8 @@ func controlIndex(id int) int {
 		return 15
 	case idReset:
 		return 16
+	case idEfficiency:
+		return 17
 	}
 	return 7 // Theme
 }

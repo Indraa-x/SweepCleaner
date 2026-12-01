@@ -1,4 +1,12 @@
-# SweepCleaner 7.4
+# SweepCleaner 7.5
+
+Na análise, o SweepCleaner usa os atributos Win32 que o Windows já devolve ao enumerar os arquivos. Os diretórios continuam sendo verificados, e a confirmação e as verificações individuais antes de uma remoção continuam obrigatórias.
+
+Em **Otimizar → Gerenciar eficiência**, escolha um aplicativo da sua sessão que esteja executando trabalho em segundo plano. O SweepCleaner aplica a classe de prioridade de CPU `BELOW_NORMAL_PRIORITY_CLASS` ao processo escolhido. Isso pode reduzir a disputa por CPU quando há outros aplicativos trabalhando ao mesmo tempo. Use **Restaurar prioridade** para desfazer. A prioridade também é restaurada ao fechar normalmente o SweepCleaner. O modo atua em um processo por vez e não modifica arquivos.
+
+Em quatro execuções por versão em Windows, a mediana da análise de uma pasta de teste com 10 mil arquivos passou de 16,68 s na 7.4 para 0,45 s na 7.5. As duas versões reportaram 9 mil arquivos elegíveis e os mesmos totais. Uma junção apontando para fora do cache foi ignorada. Em um processo descartável, o Windows confirmou a sequência de prioridade normal, abaixo do normal e normal. Nenhuma limpeza foi executada.
+
+## Confirmações da versão 7.4
 
 As confirmações e os avisos usam a paleta, a fonte Inter e os botões arredondados da interface. Na confirmação de limpeza, Cancelar recebe o foco inicial e Esc fecha a janela. A limpeza continua dependendo de uma confirmação explícita.
 
@@ -57,7 +65,7 @@ Windows 11 x64, portátil, Go e Win32/GDI+. Nova barra lateral com cinco página
 ```powershell
 $env:GOOS='windows'; $env:GOARCH='amd64'; $env:CGO_ENABLED='0'
 $env:GO111MODULE='on'
-go build -trimpath -ldflags='-H windowsgui -s -w' -o SweepCleaner-7.4.exe .
+go build -trimpath -ldflags='-H windowsgui -s -w' -o SweepCleaner-7.5.exe .
 ```
 
 ## Validação das versões anteriores

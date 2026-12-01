@@ -21,7 +21,7 @@ var (
 	localGlassViewport rect
 	localGlassHash     uint64
 	localGlassValid    bool
-	controlOrigins     [17]point
+	controlOrigins     [18]point
 	getForeground      = user32.NewProc("GetForegroundWindow")
 	screenDC           = user32.NewProc("GetDC")
 	releaseScreenDC    = user32.NewProc("ReleaseDC")

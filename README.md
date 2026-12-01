@@ -1,14 +1,10 @@
-# SweepCleaner 7.1
+# SweepCleaner 7.2
 
-O SweepCleaner 7.1 usa um fundo próprio para os temas claro e escuro. A navegação, o painel de análise, as listas, os ajustes e as ações usam uma versão desfocada desse fundo. Nas bordas, o renderizador desloca a amostra e aplica um reflexo para criar a refração. As superfícies respondem a ponteiro e clique, e as duas versões do material são armazenadas em memória para reaproveitar o desenho. A barra de título e os diálogos pedem o material acrílico nativo do Windows 11.
+Esta versão retoma a interface da 6.9, com seus ícones, cores, fonte Inter e posições dos controles. O acrílico nativo usa a área de trabalho e as janelas atrás do aplicativo quando o Windows oferece o efeito. Quando a transparência do sistema está desligada, a aparência sólida da 6.9 é usada por padrão.
 
-O efeito interno usa a cena do SweepCleaner. A versão é um aplicativo nativo para Windows com visual próprio inspirado no Liquid Glass.
+O menu da janela (`Alt+Espaço`) oferece **Vidro local** como opção. O modo usa somente o retângulo atrás do SweepCleaner enquanto ele está em primeiro plano, desfoca os pixels em memória e os descarta ao perder o foco ou desligar o vidro. Não salva nem envia imagens e não mexe na configuração global do Windows. Durante o uso, o Windows exclui a janela do SweepCleaner de certas capturas e gravações. O modo exige confirmação para ser ativado pelo menu.
 
-## Interface introduzida na versão 7.0
-
-A versão 7.0 reorganiza a interface em uma barra lateral com rótulos, um painel de espaço recuperável e uma barra fixa de ações. O painel distingue os estados de espera, análise e limpeza concluída. As categorias mostram a seleção da página atual, e os temas claro e escuro usam uma nova paleta azul e verde-água.
-
-Esta versão foi executada no Windows 11. Foram verificados navegação, temas, seleção, fonte dos diálogos, cancelamento da limpeza, minimizar e restaurar e análise de um cache isolado.
+O teste no Windows comparou dois estados de uma janela sintética colocada atrás do aplicativo. O vidro acompanhou a mudança de cor e misturou a transição entre os dois lados com a transparência global desligada.
 
 ## Tipografia introduzida na versão 6.9
 
@@ -51,7 +47,7 @@ Windows 11 x64, portátil, Go e Win32/GDI+. Nova barra lateral com cinco página
 ```powershell
 $env:GOOS='windows'; $env:GOARCH='amd64'; $env:CGO_ENABLED='0'
 $env:GO111MODULE='on'
-go build -trimpath -ldflags='-H windowsgui -s -w' -o SweepCleaner-7.1.exe .
+go build -trimpath -ldflags='-H windowsgui -s -w' -o SweepCleaner-7.2.exe .
 ```
 
 ## Validação das versões anteriores

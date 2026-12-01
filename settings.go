@@ -28,6 +28,7 @@ type preferences struct {
 	AutoScan          bool    `json:"auto_scan"`
 	RememberSelection bool    `json:"remember_selection"`
 	Selected          [5]bool `json:"selected"`
+	LocalGlass        bool    `json:"local_glass,omitempty"`
 }
 
 func settingsPath() string {
@@ -54,6 +55,7 @@ func loadPreferences() {
 				reduceMotion = v.ReduceMotion
 				autoScan = v.AutoScan
 				rememberSelection = v.RememberSelection
+				localGlassEnabled = v.LocalGlass
 				if rememberSelection {
 					selected = v.Selected
 				}
@@ -69,7 +71,10 @@ func savePreferences() {
 	if path == "" {
 		return
 	}
-	v := preferences{themeMode, reduceMotion, autoScan, rememberSelection, defaultSelection}
+	v := preferences{
+		Theme: themeMode, ReduceMotion: reduceMotion, AutoScan: autoScan,
+		RememberSelection: rememberSelection, Selected: defaultSelection, LocalGlass: localGlassEnabled,
+	}
 	if rememberSelection {
 		v.Selected = selected
 	}
@@ -137,24 +142,27 @@ func createSettingsControls() {
 	resetButton = control("BUTTON", "Restaurar padrões", wsTab|0xB, railWidth+44, 514, 612, 48, idReset, font)
 }
 func renderSettings(dc uintptr, p palette) {
-	txt(dc, "Aparência", 36, 102, 620, 24, boldFont, p.fg, 0)
-	glass(dc, 32, 126, 636, 122, 26, frostedSurface, p.card)
+	txt(dc, "APARÊNCIA", 36, 104, 620, 22, smallFont, p.muted, 0)
+	rounded(dc, 32, 126, 636, 122, 30, p.card, p.card)
 	fillRect(dc, 94, 186, 548, 1, p.border)
-	txt(dc, "Preferências de limpeza", 36, 264, 620, 24, boldFont, p.fg, 0)
-	glass(dc, 32, 288, 636, 122, 26, frostedSurface, p.card)
+	txt(dc, "PREFERÊNCIAS DE LIMPEZA", 36, 266, 620, 22, smallFont, p.muted, 0)
+	rounded(dc, 32, 288, 636, 122, 30, p.card, p.card)
 	fillRect(dc, 94, 348, 548, 1, p.border)
-	glass(dc, 32, 428, 636, 72, 30, frostedSurface, p.card)
+	rounded(dc, 32, 428, 636, 72, 26, p.card, p.card)
 	iconTile(dc, iconShield, 46, 445, 36, 22, p.card, p.accent)
 	txt(dc, "Privacidade e segurança", 94, 439, 540, 24, boldFont, p.fg, 0)
 	txt(dc, "Análise local. Exclusão somente após sua confirmação.", 94, 466, 550, 22, smallFont, p.muted, 0)
-	glass(dc, 32, 510, 636, 56, 26, frostedSurface, p.card)
+	rounded(dc, 32, 510, 636, 56, 26, p.card, p.card)
 	renderSettingsDetail(dc, p)
+	txt(dc, "SweepCleaner  •  7.2", 36, 605, 630, 24, smallFont, p.muted, 0)
 }
 func renderSettingsDetail(dc uintptr, p palette) {
-	glassCanvas(dc, 36, 578, 630, 23, p.bg)
+	fillRect(dc, 36, 578, 630, 23, p.bg)
+	status := "Preferências salvas neste dispositivo."
 	if settingsError {
-		txt(dc, "Não foi possível salvar as preferências no disco.", 36, 578, 630, 23, smallFont, p.muted, 0)
+		status = "Não foi possível salvar as preferências no disco."
 	}
+	txt(dc, status, 36, 578, 630, 23, smallFont, p.muted, 0)
 }
 func settingsControl(id int) bool {
 	return id == 103 || id == idMotion || id == idAutoScan || id == idRemember || id == idReset
@@ -162,10 +170,9 @@ func settingsControl(id int) bool {
 func renderSettingsControl(d *drawItem, w, h int, p palette, hover, press float64, focus bool) {
 	id := int(d.ID)
 	dc := d.DC
+	fillRect(dc, 0, 0, w, h, p.card)
 	bg := blend(p.card, p.hover, math.Max(hover*.7, press*.85))
-	if opacity := math.Max(hover*.75, press); opacity > .025 {
-		glassOpacity(dc, 1, 1, w-2, h-2, 28, floatSurface, bg, opacity)
-	}
+	rounded(dc, 0, 1, w, h-2, 18, bg, bg)
 	var label, desc string
 	kind := iconDisplay
 	toggle := -1
@@ -209,7 +216,7 @@ func renderSettingsControl(d *drawItem, w, h int, p palette, hover, press float6
 		rounded(dc, w-55+int(math.Round(v*float64(20-stretch))), (h-20)/2, 20+stretch, 20, 20, thumb, thumb)
 	} else if id == 103 {
 		label := []string{"Sistema", "Claro", "Escuro"}[themeMode]
-		glass(dc, w-146, (h-34)/2, 134, 34, 34, floatSurface, p.soft)
+		rounded(dc, w-146, (h-34)/2, 134, 34, 34, p.soft, p.soft)
 		txt(dc, label, w-141, 0, 105, h, subFont, p.fg, 1|4|32)
 		drawGlyph(dc, iconChevronDown, w-36, (h-16)/2, 16, p.muted)
 	} else {

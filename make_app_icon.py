@@ -24,15 +24,15 @@ def shade(x, y):
     if not tile(x, y, 1, 5):
         return 0, 0, 0, 0
     if star(x, y, 10.6, 12.3, 6.1):
-        return 221, 255, 245, 255
+        return 220, 254, 255, 255
     if star(x, y, 17.3, 7.8, 2.9):
-        return 125, 247, 217, 255
+        return 128, 233, 245, 255
     if hypot(x - 17.6, y - 16.4) <= 0.85:
         return 170, 220, 255, 255
     if not tile(x, y, 1.5, 4.7):
-        return 95, 184, 205, 255
+        return 101, 159, 246, 255
     t = (x + y) / 48
-    return int(16 + 27*t), int(41 + 49*t), int(73 + 58*t), 255
+    return int(31 + 23*t), int(61 + 38*t), int(132 + 56*t), 255
 
 
 def chunk(kind, data):

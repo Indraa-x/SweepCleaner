@@ -156,7 +156,7 @@ func enableControl(i int, enabled bool) {
 	invalidateControl(i)
 }
 func control(class, text string, style uintptr, x, y, w, h, id int, f uintptr) uintptr {
-	glassControlPos[controlIndex(id)] = point{int32(x), int32(y)}
+	controlOrigins[controlIndex(id)] = point{int32(x), int32(y)}
 	r, _, _ := pCreate.Call(0, uintptr(unsafe.Pointer(wide(class))), uintptr(unsafe.Pointer(wide(text))), style|wsChild|wsVisible, scale(x), scale(y), scale(w), scale(h), hwnd, uintptr(id), 0, 0)
 	pSend.Call(r, wmSetFont, f, 1)
 	return r
@@ -199,22 +199,22 @@ func refresh() {
 func createUI() {
 	font = makeFont(15, 400)
 	subFont = makeFont(13, 400)
-	titleFont = makeFont(39, 600)
+	titleFont = makeFont(34, 600)
 	boldFont = makeFont(16, 600)
 	bigFont = makeFont(48, 600)
 	smallFont = subFont
 	for i, n := range pages {
-		y := navFirstY + i*navStride
+		y := 112 + i*72
 		if i == 4 {
-			y = navSettingsY
+			y = 552
 		}
-		navButtons[i] = control("BUTTON", n, wsTab|0xB, railPadding, y, railWidth-2*railPadding, navHeight, idNav+i, smallFont)
+		navButtons[i] = control("BUTTON", n, wsTab|0xB, railPadding, y, railWidth-2*railPadding, 64, idNav+i, smallFont)
 	}
 	for i, c := range cats {
 		checks[i] = control("BUTTON", c.name, wsTab|0xB, railWidth+32, 286+i*54, 636, 50, idCheck+i, font)
 	}
-	scanButton = control("BUTTON", "Analisar caches", wsTab|0xB, railWidth+326, 589, 142, 40, idScan, font)
-	cleanButton = control("BUTTON", "Limpar selecionados", wsTab|0xB, railWidth+478, 589, 179, 40, idClean, font)
+	scanButton = control("BUTTON", "Analisar caches", wsTab|0xB, railWidth+337, 593, 142, 40, idScan, font)
+	cleanButton = control("BUTTON", "Limpar selecionados", wsTab|0xB, railWidth+489, 593, 179, 40, idClean, font)
 	createSettingsControls()
 	registerMotionControls()
 	navActive[0] = 1
@@ -323,7 +323,6 @@ func proc(h uintptr, m uint32, w, l uintptr) uintptr {
 			i := int(w&0xffff) - idCheck
 			if i >= 0 && i < 5 && !busy && inPage(page, i) {
 				selected[i] = !selected[i]
-				invalidateParent(drawCategoryHeader)
 				if rememberSelection {
 					savePreferences()
 				}
@@ -339,11 +338,36 @@ func proc(h uintptr, m uint32, w, l uintptr) uintptr {
 				applyTheme()
 			}
 		}
+		setNativeGlass()
 		readMotionSetting()
 		wakeMotion()
 		return 0
+	case 0x31e: // WM_DWMCOMPOSITIONCHANGED
+		applyTheme()
+	case 6: // WM_ACTIVATE
+		if w&0xffff == 0 {
+			stopLocalGlass()
+		} else {
+			pPost.Call(h, wmLocalGlassFocus, 0, 0)
+		}
+	case wmLocalGlassFocus:
+		startLocalGlass()
+		return 0
+	case 0x113: // WM_TIMER
+		if w == localGlassTimer {
+			captureLocalGlass()
+			return 0
+		}
+	case 0x112: // WM_SYSCOMMAND
+		if w&0xfff0 == localGlassMenu {
+			toggleLocalGlass()
+			return 0
+		}
 	case 5: // WM_SIZE
 		suspendMotion(w == 1) // SIZE_MINIMIZED
+		if w == 1 {
+			stopLocalGlass()
+		}
 	case wmMotionFrame:
 		motionFrame()
 		return 0
@@ -362,6 +386,7 @@ func proc(h uintptr, m uint32, w, l uintptr) uintptr {
 		pDestroy.Call(h)
 		return 0
 	case wmDestroy:
+		stopLocalGlass()
 		stopMotion()
 		pQuit.Call(0)
 		return 0
@@ -532,14 +557,17 @@ func main() {
 	runtime.LockOSThread()
 	loadAppFonts()
 	defer releaseAppFonts()
-	prepareGlass()
-	defer releaseGlass()
 	initSmooth()
 	defer endSmooth()
 	defer parentBuffer.release()
+	defer glassPresent.release()
 	defer releaseControls()
 	pDPI.Call()
 	loadPreferences()
+	if len(os.Args) == 2 && os.Args[1] == "--vidro-local" {
+		localGlassEnabled = true
+		savePreferences()
+	}
 	if pGetDPI.Find() == nil {
 		v, _, _ := pGetDPI.Call()
 		if v > 0 {
@@ -576,8 +604,10 @@ func main() {
 		return
 	}
 	createUI()
+	setupGlassMenu()
 	pShow.Call(hwnd, 5)
 	pUpdate.Call(hwnd)
+	startLocalGlass()
 	wakeMotion()
 	if autoScan {
 		startScan()

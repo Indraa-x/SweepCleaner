@@ -22,17 +22,6 @@ var (
 
 func appDialogProc(w uintptr, message uint32, wp, _ uintptr) uintptr {
 	switch message {
-	case 0x110: // WM_INITDIALOG
-		applyWindowGlass(w)
-		return 1
-	case 0x14: // WM_ERASEBKGND
-		paintDialogGlass(w, wp)
-		return 1
-	case 0x138: // WM_CTLCOLORSTATIC
-		setMode.Call(wp, 1)
-		setColor.Call(wp, uintptr(baseColors(dark).fg))
-		nullBrush, _, _ := stock.Call(5)
-		return nullBrush
 	case wmCommand:
 		id := wp & 0xffff
 		if id == dialogAccept || id == dialogCancel {
@@ -44,23 +33,6 @@ func appDialogProc(w uintptr, message uint32, wp, _ uintptr) uintptr {
 		return 1
 	}
 	return 0
-}
-
-func paintDialogGlass(window, dc uintptr) {
-	var bounds rect
-	client.Call(window, uintptr(unsafe.Pointer(&bounds)))
-	width := (int(bounds.R)*96 + dpi - 1) / dpi
-	height := (int(bounds.B)*96 + dpi - 1) / dpi
-	if width > sceneWidth || height > sceneHeight {
-		fillRect(dc, 0, 0, width, height, baseColors(dark).card)
-		return
-	}
-	old := glassOrigin
-	glassOrigin = point{int32((sceneWidth - width) / 2), int32((sceneHeight - height) / 2)}
-	defer func() { glassOrigin = old }()
-	p := colors()
-	glassCanvas(dc, 0, 0, width, height, p.bg)
-	glass(dc, 0, 0, width, height, 0, frostedSurface, p.card)
 }
 
 type dialogTemplate []byte

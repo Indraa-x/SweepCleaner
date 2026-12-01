@@ -157,7 +157,8 @@ func enableControl(i int, enabled bool) {
 }
 func control(class, text string, style uintptr, x, y, w, h, id int, f uintptr) uintptr {
 	controlOrigins[controlIndex(id)] = point{int32(x), int32(y)}
-	r, _, _ := pCreate.Call(0, uintptr(unsafe.Pointer(wide(class))), uintptr(unsafe.Pointer(wide(text))), style|wsChild|wsVisible, scale(x), scale(y), scale(w), scale(h), hwnd, uintptr(id), 0, 0)
+	const clipSiblings = 0x04000000
+	r, _, _ := pCreate.Call(0, uintptr(unsafe.Pointer(wide(class))), uintptr(unsafe.Pointer(wide(text))), style|wsChild|wsVisible|clipSiblings, scale(x), scale(y), scale(w), scale(h), hwnd, uintptr(id), 0, 0)
 	pSend.Call(r, wmSetFont, f, 1)
 	return r
 }
@@ -303,6 +304,9 @@ func proc(h uintptr, m uint32, w, l uintptr) uintptr {
 		return 0
 	case 0x14:
 		return 1
+	case 0x135: // WM_CTLCOLORBTN
+		brushColor.Call(w, uintptr(colors().bg))
+		return dcBrush
 	case 0x2B:
 		drawControl((*drawItem)(unsafe.Pointer(l)))
 		return 1
@@ -590,7 +594,7 @@ func main() {
 			small = ic
 		}
 	}
-	wc := wndclass{Size: uint32(unsafe.Sizeof(wndclass{})), Proc: syscall.NewCallback(proc), Instance: inst, Icon: big, Cursor: cur, Background: 16, Class: uintptr(unsafe.Pointer(cl)), SmallIcon: small}
+	wc := wndclass{Size: uint32(unsafe.Sizeof(wndclass{})), Proc: syscall.NewCallback(proc), Instance: inst, Icon: big, Cursor: cur, Class: uintptr(unsafe.Pointer(cl)), SmallIcon: small}
 	pRegister.Call(uintptr(unsafe.Pointer(&wc)))
 	style := uintptr(0x02CA0000)
 	rr := rect{R: int32(scale(700 + railWidth)), B: int32(scale(640))}

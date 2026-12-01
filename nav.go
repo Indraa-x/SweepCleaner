@@ -20,8 +20,13 @@ var reduceMotion bool
 var pages = []string{"Início", "Caches", "Otimizar", "Temporários", "Ajustes"}
 var pageTitles = []string{"SweepCleaner", "Cache de aplicativos", "Otimização gráfica", "Arquivos temporários", "Configurações"}
 var pageSubtitles = []string{"Um pouco mais de espaço para o que importa.", "Gerencie os caches dos navegadores e aplicativos.", "Gerencie os caches gráficos do Windows e dos drivers.", "Remova arquivos temporários antigos do seu usuário.", "Personalize a experiência do seu jeito."}
-var moveWindow = user32.NewProc("MoveWindow")
-var setFocus = user32.NewProc("SetFocus")
+var (
+	beginWindowLayout = user32.NewProc("BeginDeferWindowPos")
+	deferWindowLayout = user32.NewProc("DeferWindowPos")
+	endWindowLayout   = user32.NewProc("EndDeferWindowPos")
+	setWindowPosition = user32.NewProc("SetWindowPos")
+	setFocus          = user32.NewProc("SetFocus")
+)
 var contentOffset int
 
 func inPage(p, cat int) bool {
@@ -38,10 +43,37 @@ func inPage(p, cat int) bool {
 	return false
 }
 func chosen(cat int) bool { return inPage(page, cat) && selected[cat] }
-func showControl(i int, visible bool) {
+
+type controlLayoutChange struct {
+	window, flags uintptr
+	origin        point
+}
+
+func queueControlLayout(changes []controlLayoutChange, i int, visible, moved bool) []controlLayoutChange {
 	c := &uiControls[i]
-	if c.visible == visible {
-		return
+	const (
+		noSize     = 0x0001
+		noMove     = 0x0002
+		noZOrder   = 0x0004
+		noRedraw   = 0x0008
+		noActivate = 0x0010
+		showWindow = 0x0040
+		hideWindow = 0x0080
+		noCopyBits = 0x0100
+	)
+	if c.window == 0 || (!moved && c.visible == visible) {
+		return changes
+	}
+	flags := uintptr(noSize | noZOrder | noRedraw | noActivate | noCopyBits)
+	if !moved {
+		flags |= noMove
+	}
+	if c.visible != visible {
+		if visible {
+			flags |= showWindow
+		} else {
+			flags |= hideWindow
+		}
 	}
 	c.visible = visible
 	if !visible {
@@ -50,28 +82,46 @@ func showControl(i int, visible bool) {
 			hovered = -1
 		}
 	}
-	v := uintptr(0)
-	if visible {
-		v = 5
-	}
-	pShow.Call(c.window, v)
+	return append(changes, controlLayoutChange{c.window, flags, controlOrigins[i]})
 }
+
 func layoutPage() {
+	var storage [12]controlLayoutChange
+	changes := storage[:0]
 	row := 0
-	for i, h := range checks {
+	for i := range checks {
 		visible := inPage(page, i)
+		moved := false
 		if visible {
-			if rowPositions[i] != row {
-				controlOrigins[i].Y = int32(286 + row*54)
-				moveWindow.Call(h, scale(railWidth+32), scale(286+row*54), scale(636), scale(50), 0)
-				rowPositions[i] = row
-			}
+			y := int32(286 + row*54)
+			moved = controlOrigins[i].Y != y
+			controlOrigins[i].Y = y
 			row++
 		}
-		showControl(i, visible)
+		changes = queueControlLayout(changes, i, visible, moved)
 	}
 	for _, id := range [...]int{idScan, idClean, 103, idMotion, idAutoScan, idRemember, idReset} {
-		showControl(controlIndex(id), (id != idScan && id != idClean) == (page == 4))
+		changes = queueControlLayout(changes, controlIndex(id), (id != idScan && id != idClean) == (page == 4), false)
+	}
+	if len(changes) == 0 {
+		return
+	}
+	// Commit visibility and positions together. Paint only after every child has moved.
+	batch, _, _ := beginWindowLayout.Call(uintptr(len(changes)))
+	for _, change := range changes {
+		if batch == 0 {
+			break
+		}
+		batch, _, _ = deferWindowLayout.Call(batch, change.window, 0,
+			scale(int(change.origin.X)), scale(int(change.origin.Y)), 0, 0, change.flags)
+	}
+	if batch != 0 {
+		if ok, _, _ := endWindowLayout.Call(batch); ok != 0 {
+			return
+		}
+	}
+	for _, change := range changes {
+		setWindowPosition.Call(change.window, 0, scale(int(change.origin.X)), scale(int(change.origin.Y)), 0, 0, change.flags)
 	}
 }
 func navigate(p int) {
@@ -93,9 +143,8 @@ func navigate(p int) {
 	}
 	refresh()
 	setFocus.Call(navButtons[p])
+	repaintPage()
 }
-
-var rowPositions = [5]int{0, 1, 2, 3, 4}
 
 func drawRail(dc uintptr, p palette) {
 	fillRect(dc, 0, 0, railWidth, 640, p.sidebar)

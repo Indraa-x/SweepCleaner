@@ -1,4 +1,10 @@
-# SweepCleaner 7.2
+# SweepCleaner 7.3
+
+Na troca de categorias, o Windows agora reposiciona e mostra ou esconde os controles em um único lote. A pintura do novo painel ocorre depois que o lote termina, sem limpar os botões com a cor padrão do Windows. O layout da 6.9 e a opção de vidro local são preservados.
+
+No Windows 11, uma sequência de 160 trocas rápidas nos temas escuro e claro reproduziu 60 áreas claras indevidas na 7.2. A mesma sequência não encontrou áreas claras, imagens da página anterior ou erros de visibilidade na 7.3.
+
+## Interface restaurada na versão 7.2
 
 Esta versão retoma a interface da 6.9, com seus ícones, cores, fonte Inter e posições dos controles. O acrílico nativo usa a área de trabalho e as janelas atrás do aplicativo quando o Windows oferece o efeito. Quando a transparência do sistema está desligada, a aparência sólida da 6.9 é usada por padrão.
 
@@ -47,7 +53,7 @@ Windows 11 x64, portátil, Go e Win32/GDI+. Nova barra lateral com cinco página
 ```powershell
 $env:GOOS='windows'; $env:GOARCH='amd64'; $env:CGO_ENABLED='0'
 $env:GO111MODULE='on'
-go build -trimpath -ldflags='-H windowsgui -s -w' -o SweepCleaner-7.2.exe .
+go build -trimpath -ldflags='-H windowsgui -s -w' -o SweepCleaner-7.3.exe .
 ```
 
 ## Validação das versões anteriores

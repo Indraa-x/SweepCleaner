@@ -148,6 +148,9 @@ func registerMotionControls() {
 }
 
 func motionButtonProc(h uintptr, m uint32, w, l, id, ref uintptr) uintptr {
+	if m == 0x14 { // WM_ERASEBKGND: WM_DRAWITEM paints the whole button.
+		return 1
+	}
 	if m == 0x82 { // WM_NCDESTROY
 		removeSubclass.Call(h, buttonSubclass, id)
 	}

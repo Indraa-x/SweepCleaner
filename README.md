@@ -1,4 +1,10 @@
-# SweepCleaner 6.9
+# SweepCleaner 7.0
+
+A versão 7.0 reorganiza a interface em uma barra lateral com rótulos, um painel de espaço recuperável e uma barra fixa de ações. O painel distingue os estados de espera, análise e limpeza concluída. As categorias mostram a seleção da página atual, e os temas claro e escuro usam uma nova paleta azul e verde-água.
+
+Esta versão foi executada no Windows 11. Foram verificados navegação, temas, seleção, fonte dos diálogos, cancelamento da limpeza, minimizar e restaurar e análise de um cache isolado.
+
+## Tipografia introduzida na versão 6.9
 
 A interface usa Inter 4.1 em títulos, valores, textos, navegação, botões e no conteúdo das janelas de confirmação. Os pesos Regular e SemiBold são carregados pelo próprio executável, sem instalar fontes no Windows. A barra de título nativa segue a tipografia do sistema.
 
@@ -39,7 +45,7 @@ Windows 11 x64, portátil, Go e Win32/GDI+. Nova barra lateral com cinco página
 ```powershell
 $env:GOOS='windows'; $env:GOARCH='amd64'; $env:CGO_ENABLED='0'
 $env:GO111MODULE='on'
-go build -trimpath -ldflags='-H windowsgui -s -w' -o SweepCleaner-6.9.exe .
+go build -trimpath -ldflags='-H windowsgui -s -w' -o SweepCleaner-7.0.exe .
 ```
 
 ## Validação das versões anteriores

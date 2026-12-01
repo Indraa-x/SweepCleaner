@@ -6,8 +6,12 @@ import (
 	"math"
 )
 
-const railWidth = 112
-const railPadding = 6
+const railWidth = 164
+const railPadding = 15
+const navHeight = 47
+const navFirstY = 116
+const navStride = 54
+const navSettingsY = 536
 const idNav = 300
 const idMotion = 104
 
@@ -18,8 +22,8 @@ var navActive [5]float64
 var pageMotion float64 = 1
 var reduceMotion bool
 var pages = []string{"Início", "Caches", "Otimizar", "Temporários", "Ajustes"}
-var pageTitles = []string{"SweepCleaner", "Cache de aplicativos", "Otimização gráfica", "Arquivos temporários", "Configurações"}
-var pageSubtitles = []string{"Um pouco mais de espaço para o que importa.", "Gerencie os caches dos navegadores e aplicativos.", "Gerencie os caches gráficos do Windows e dos drivers.", "Remova arquivos temporários antigos do seu usuário.", "Personalize a experiência do seu jeito."}
+var pageTitles = []string{"Visão geral", "Cache de aplicativos", "Otimização gráfica", "Arquivos temporários", "Configurações"}
+var pageSubtitles = []string{"Veja quanto espaço você pode recuperar neste PC.", "Navegadores, Discord e variantes.", "Caches do DirectX e dos drivers de vídeo.", "Arquivos sem alteração há pelo menos sete dias.", "Tema, movimento e preferências de limpeza."}
 var moveWindow = user32.NewProc("MoveWindow")
 var setFocus = user32.NewProc("SetFocus")
 var contentOffset int
@@ -99,36 +103,42 @@ var rowPositions = [5]int{0, 1, 2, 3, 4}
 func drawRail(dc uintptr, p palette) {
 	fillRect(dc, 0, 0, railWidth, 640, p.sidebar)
 	if brandIcon != 0 {
-		drawIcon.Call(dc, scale((railWidth-54)/2), scale(18), brandIcon, scale(54), scale(54), 0, 0, 3)
+		drawIcon.Call(dc, scale(16), scale(30), brandIcon, scale(29), scale(29), 0, 0, 3)
 	}
-	rounded(dc, railWidth-2, 22, 1, 596, 1, p.border, p.border)
+	txt(dc, "SweepCleaner", 51, 29, 106, 32, smallFont, p.fg, 4|32)
+	fillRect(dc, 17, 86, railWidth-34, 1, p.border)
+	fillRect(dc, 17, 508, railWidth-34, 1, p.border)
+	fillRect(dc, railWidth-1, 0, 1, 640, p.border)
+	txt(dc, "Versão 7.0", 21, 598, railWidth-40, 23, smallFont, p.muted, 4|32)
 	drawRailIndicator(dc, p)
 }
 func indicatorY() int {
 	// Continuous indicator moves between the actual button centers.
 	pos := math.Max(0, math.Min(4, railPosition))
-	y := 112 + 72*pos
+	y := navFirstY + navStride*pos
 	if pos > 3 {
-		y = 328 + (552-328)*(pos-3)
+		last := float64(navFirstY + 3*navStride)
+		y = last + (navSettingsY-last)*(pos-3)
 	}
-	return int(math.Round(y)) + 17
+	return int(math.Round(y)) + (navHeight-25)/2
 }
 func drawRailIndicator(dc uintptr, p palette) {
-	fillRect(dc, 0, 0, 5, 640, p.sidebar)
-	rounded(dc, 1, indicatorY(), 3, 30, 3, p.accent, p.accent)
+	fillRect(dc, railPadding-6, 0, 5, 640, p.sidebar)
+	rounded(dc, railPadding-5, indicatorY(), 3, 25, 3, p.accent, p.accent)
 }
 func renderNav(d *drawItem, w, h int, p palette, hover, press float64, focus bool) {
 	i := int(d.ID) - idNav
 	dc := d.DC
 	fillRect(dc, 0, 0, w, h, p.sidebar)
 	a := navActive[i]
-	bg := blend(p.sidebar, p.soft, math.Max(hover*.7, a))
+	bg := blend(p.sidebar, blend(p.card, p.accent, .12), math.Max(hover*.48, a))
 	bg = blend(bg, p.hover, press*.6)
 	inset := int(math.Round(press * 2))
-	rounded(dc, 2+inset, 2+inset, w-4-2*inset, h-4-2*inset, 26, bg, bg)
+	edge := blend(bg, p.border, a)
+	rounded(dc, 2+inset, 2+inset, w-4-2*inset, h-4-2*inset, 20, bg, edge)
 	fg := blend(p.muted, p.accent, a)
-	drawGlyph(dc, navIcons[i], (w-24)/2, 9+inset, 24, fg)
-	txt(dc, pages[i], 5, 35, w-10, 24, smallFont, blend(p.muted, p.fg, a), 1|4|32)
+	drawGlyph(dc, navIcons[i], 13+inset, (h-19)/2, 19, fg)
+	txt(dc, pages[i], 42, 0, w-48, h, smallFont, blend(p.muted, p.fg, a), 4|32)
 	if focus {
 		roundedFocus(dc, w, h, p.accent)
 	}

@@ -198,22 +198,22 @@ func refresh() {
 func createUI() {
 	font = makeFont(15, 400)
 	subFont = makeFont(13, 400)
-	titleFont = makeFont(34, 600)
+	titleFont = makeFont(39, 600)
 	boldFont = makeFont(16, 600)
 	bigFont = makeFont(48, 600)
 	smallFont = subFont
 	for i, n := range pages {
-		y := 112 + i*72
+		y := navFirstY + i*navStride
 		if i == 4 {
-			y = 552
+			y = navSettingsY
 		}
-		navButtons[i] = control("BUTTON", n, wsTab|0xB, railPadding, y, railWidth-2*railPadding, 64, idNav+i, smallFont)
+		navButtons[i] = control("BUTTON", n, wsTab|0xB, railPadding, y, railWidth-2*railPadding, navHeight, idNav+i, smallFont)
 	}
 	for i, c := range cats {
 		checks[i] = control("BUTTON", c.name, wsTab|0xB, railWidth+32, 286+i*54, 636, 50, idCheck+i, font)
 	}
-	scanButton = control("BUTTON", "Analisar caches", wsTab|0xB, railWidth+337, 593, 142, 40, idScan, font)
-	cleanButton = control("BUTTON", "Limpar selecionados", wsTab|0xB, railWidth+489, 593, 179, 40, idClean, font)
+	scanButton = control("BUTTON", "Analisar caches", wsTab|0xB, railWidth+326, 589, 142, 40, idScan, font)
+	cleanButton = control("BUTTON", "Limpar selecionados", wsTab|0xB, railWidth+478, 589, 179, 40, idClean, font)
 	createSettingsControls()
 	registerMotionControls()
 	navActive[0] = 1
@@ -322,6 +322,7 @@ func proc(h uintptr, m uint32, w, l uintptr) uintptr {
 			i := int(w&0xffff) - idCheck
 			if i >= 0 && i < 5 && !busy && inPage(page, i) {
 				selected[i] = !selected[i]
+				invalidateParent(drawCategoryHeader)
 				if rememberSelection {
 					savePreferences()
 				}

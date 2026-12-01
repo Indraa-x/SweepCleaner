@@ -137,27 +137,24 @@ func createSettingsControls() {
 	resetButton = control("BUTTON", "Restaurar padrões", wsTab|0xB, railWidth+44, 514, 612, 48, idReset, font)
 }
 func renderSettings(dc uintptr, p palette) {
-	txt(dc, "APARÊNCIA", 36, 104, 620, 22, smallFont, p.muted, 0)
-	rounded(dc, 32, 126, 636, 122, 30, p.card, p.card)
+	txt(dc, "Aparência", 36, 102, 620, 24, boldFont, p.fg, 0)
+	rounded(dc, 32, 126, 636, 122, 24, p.card, p.border)
 	fillRect(dc, 94, 186, 548, 1, p.border)
-	txt(dc, "PREFERÊNCIAS DE LIMPEZA", 36, 266, 620, 22, smallFont, p.muted, 0)
-	rounded(dc, 32, 288, 636, 122, 30, p.card, p.card)
+	txt(dc, "Preferências de limpeza", 36, 264, 620, 24, boldFont, p.fg, 0)
+	rounded(dc, 32, 288, 636, 122, 24, p.card, p.border)
 	fillRect(dc, 94, 348, 548, 1, p.border)
-	rounded(dc, 32, 428, 636, 72, 26, p.card, p.card)
+	rounded(dc, 32, 428, 636, 72, 24, p.card, p.border)
 	iconTile(dc, iconShield, 46, 445, 36, 22, p.card, p.accent)
 	txt(dc, "Privacidade e segurança", 94, 439, 540, 24, boldFont, p.fg, 0)
 	txt(dc, "Análise local. Exclusão somente após sua confirmação.", 94, 466, 550, 22, smallFont, p.muted, 0)
-	rounded(dc, 32, 510, 636, 56, 26, p.card, p.card)
+	rounded(dc, 32, 510, 636, 56, 24, p.card, p.border)
 	renderSettingsDetail(dc, p)
-	txt(dc, "SweepCleaner  •  6.9", 36, 605, 630, 24, smallFont, p.muted, 0)
 }
 func renderSettingsDetail(dc uintptr, p palette) {
 	fillRect(dc, 36, 578, 630, 23, p.bg)
-	status := "Preferências salvas neste dispositivo."
 	if settingsError {
-		status = "Não foi possível salvar as preferências no disco."
+		txt(dc, "Não foi possível salvar as preferências no disco.", 36, 578, 630, 23, smallFont, p.muted, 0)
 	}
-	txt(dc, status, 36, 578, 630, 23, smallFont, p.muted, 0)
 }
 func settingsControl(id int) bool {
 	return id == 103 || id == idMotion || id == idAutoScan || id == idRemember || id == idReset

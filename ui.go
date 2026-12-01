@@ -44,9 +44,17 @@ var lastRevealAmount = -1.0
 func rgb(r, g, b uint32) uint32 { return r | g<<8 | b<<16 }
 func baseColors(isDark bool) palette {
 	if isDark {
-		return palette{rgb(27, 27, 30), rgb(27, 27, 30), rgb(42, 42, 46), rgb(58, 58, 62), rgb(245, 245, 247), rgb(166, 166, 173), rgb(85, 155, 255), rgb(12, 22, 40), rgb(53, 53, 59), rgb(47, 47, 51)}
+		return palette{
+			bg: rgb(13, 19, 32), sidebar: rgb(17, 26, 42), card: rgb(22, 32, 51),
+			border: rgb(45, 60, 83), fg: rgb(242, 247, 255), muted: rgb(165, 181, 204),
+			accent: rgb(117, 223, 211), accentText: rgb(9, 37, 39), hover: rgb(35, 53, 75), soft: rgb(43, 56, 76),
+		}
 	}
-	return palette{rgb(242, 242, 247), rgb(242, 242, 247), rgb(255, 255, 255), rgb(226, 226, 233), rgb(29, 29, 31), rgb(103, 103, 113), rgb(0, 102, 214), rgb(255, 255, 255), rgb(235, 239, 247), rgb(232, 232, 238)}
+	return palette{
+		bg: rgb(239, 244, 250), sidebar: rgb(229, 237, 247), card: rgb(255, 255, 255),
+		border: rgb(208, 220, 236), fg: rgb(22, 37, 59), muted: rgb(75, 95, 124),
+		accent: rgb(0, 102, 97), accentText: rgb(255, 255, 255), hover: rgb(227, 243, 245), soft: rgb(220, 231, 243),
+	}
 }
 func colors() palette {
 	t := themeMotion
@@ -242,6 +250,7 @@ const (
 	drawSummary
 	drawProgress
 	drawDetail
+	drawCategoryHeader
 	drawAll = drawRailBase | drawHeader | drawBody
 )
 
@@ -255,13 +264,13 @@ func invalidateParent(parts paintParts) {
 		parts &^= drawIndicator
 	}
 	if parts&drawBody != 0 {
-		parts &^= drawSummary | drawProgress | drawDetail
+		parts &^= drawSummary | drawProgress | drawDetail | drawCategoryHeader
 	} else if parts&drawSummary != 0 {
 		parts &^= drawProgress
 	}
 	pending := parentDirty
 	if pending&drawBody != 0 {
-		pending |= drawSummary | drawProgress | drawDetail
+		pending |= drawSummary | drawProgress | drawDetail | drawCategoryHeader
 	} else if pending&drawSummary != 0 {
 		pending |= drawProgress
 	}
@@ -279,12 +288,13 @@ func invalidateParent(parts paintParts) {
 		x, y, width, height int
 	}{
 		{drawRailBase, 0, 0, railWidth, 640},
-		{drawIndicator, 0, 0, 5, 640},
+		{drawIndicator, railPadding - 6, 0, 5, 640},
 		{drawHeader, railWidth, 0, 700, 100},
 		{drawBody, railWidth, 100, 700, 540},
 		{drawSummary, railWidth + 31, 109, 638, 140},
 		{drawProgress, railWidth + 55, 238, 590, 7},
-		{drawDetail, railWidth + 36, 562, 630, 39},
+		{drawDetail, railWidth + 36, 556, 630, 74},
+		{drawCategoryHeader, railWidth + 32, 254, 636, 28},
 	}
 	for _, region := range regions {
 		if newParts&region.part != 0 {
@@ -339,8 +349,8 @@ func render(dc, graphics uintptr, parts paintParts) {
 	if parts&drawHeader != 0 {
 		fillRect(dc, 0, 0, 700, 100, p.bg)
 		shift := headingShift()
-		txt(dc, pageTitles[page], 32, 21+shift, 636, 47, titleFont, p.fg, 0)
-		txt(dc, pageSubtitles[page], 34, 70+shift, 630, 25, subFont, p.muted, 0)
+		txt(dc, pageTitles[page], 32, 21+shift, 636, 51, titleFont, p.fg, 0)
+		txt(dc, pageSubtitles[page], 34, 76+shift, 630, 20, subFont, p.muted, 0)
 	}
 	if parts&drawBody != 0 {
 		fillRect(dc, 0, 100, 700, 540, p.bg)
@@ -364,16 +374,22 @@ func render(dc, graphics uintptr, parts paintParts) {
 		if parts&drawDetail != 0 {
 			renderDetail(dc, p)
 		}
+		if parts&drawCategoryHeader != 0 {
+			renderCategoryHeader(dc, p)
+		}
 	}
 }
 func renderSummary(dc uintptr, p palette) {
-	// Large calm summary, with a circular icon and an optional progress capsule.
 	fillRect(dc, 31, 109, 638, 140, p.bg)
-	rounded(dc, 32, 110, 636, 138, 44, p.card, p.card)
+	base, edge, title, muted, accent := summaryColors(p)
+	rounded(dc, 32, 110, 636, 138, 36, base, edge)
 	label, value, note := "Espaço recuperável", "—", "Inicie uma análise para descobrir."
 	if scanned {
 		value = format(int64(summaryBytes))
 		note = fmt.Sprintf("%d arquivos selecionados", selectedFiles)
+		if selectedFiles == 1 {
+			note = "1 arquivo selecionado"
+		}
 	}
 	if lastClean {
 		label = "Cache removido"
@@ -383,23 +399,50 @@ func renderSummary(dc uintptr, p palette) {
 	if busy {
 		note = headline
 	}
-	txt(dc, label, 56, 128, 490, 23, subFont, p.muted, 0)
-	txt(dc, value, 53, 152, 470, 61, bigFont, blend(p.card, p.fg, .35+.65*statusMotion), 0)
-	txt(dc, note, 56, 215, 490, 22, smallFont, blend(p.card, p.muted, statusMotion), 0)
-	iconKind, symbol, iconSize := iconSparkles, p.accent, 32
+	txt(dc, label, 57, 129, 375, 22, subFont, accent, 0)
+	txt(dc, value, 53, 151, 388, 62, bigFont, blend(base, title, .35+.65*statusMotion), 4|32)
+	txt(dc, note, 57, 214, 371, 20, smallFont, blend(base, muted, statusMotion), 0)
+	iconKind, symbol, iconSize := iconSparkles, accent, 36
 	if busy {
 		iconKind = iconScan
 	}
 	if lastClean {
 		v := easeOut(completionMotion)
 		iconKind = iconCheck
-		symbol = blend(p.accent, blend(rgb(0, 126, 91), rgb(82, 219, 158), themeMotion), v)
-		iconSize = 28 + int(math.Round(6*v))
+		symbol = blend(accent, rgb(173, 249, 168), v)
+		iconSize = 32 + int(math.Round(6*v))
 	}
-	iconTile(dc, iconKind, 569, 148, 64, iconSize, p.card, symbol)
+	drawSummaryMark(dc, iconKind, iconSize, base, symbol)
 	if busy {
 		renderProgress(dc, p)
 	}
+}
+func summaryColors(p palette) (base, edge, title, muted, accent uint32) {
+	t := reveal()
+	return blend(p.bg, rgb(20, 39, 66), t), blend(p.bg, rgb(51, 88, 119), t),
+		blend(p.bg, rgb(245, 251, 255), t), blend(p.bg, rgb(168, 196, 217), t),
+		blend(p.bg, rgb(130, 249, 221), t)
+}
+func drawSummaryMark(dc uintptr, kind icon, size int, base, accent uint32) {
+	const cx, cy = 550, 178
+	for _, ring := range [...]struct {
+		diameter int
+		tint     float64
+	}{{110, .07}, {88, .12}, {66, .22}} {
+		d := ring.diameter
+		rounded(dc, cx-d/2, cy-d/2, d, d, d, blend(base, accent, ring.tint*.34), blend(base, accent, ring.tint))
+	}
+	for _, dot := range [...]struct {
+		x, y, d int
+		light   float64
+	}{
+		{510, 141, 6, .75}, {588, 150, 4, .55}, {594, 200, 6, .70}, {502, 199, 4, .45},
+		{465, 172, 3, .30}, {625, 170, 3, .35}, {620, 197, 3, .25},
+	} {
+		c := blend(base, accent, dot.light)
+		rounded(dc, dot.x, dot.y, dot.d, dot.d, dot.d, c, c)
+	}
+	drawGlyph(dc, kind, cx-size/2, cy-size/2, size, accent)
 }
 func progressX() int {
 	if !motionAllowed {
@@ -408,13 +451,29 @@ func progressX() int {
 	return 56 + int(468*(.5-.5*math.Cos(progressPhase*2*math.Pi)))
 }
 func renderProgress(dc uintptr, p palette) {
-	fillRect(dc, 55, 238, 590, 7, p.card)
-	rounded(dc, 56, 239, 588, 4, 4, p.soft, p.soft)
-	rounded(dc, progressX(), 239, 120, 4, 4, p.accent, p.accent)
+	base, _, _, _, accent := summaryColors(p)
+	// Clear the track itself, leaving the card outline and rounded corners in place.
+	fillRect(dc, 55, 238, 590, 6, base)
+	track := blend(base, accent, .16)
+	rounded(dc, 56, 239, 588, 4, 4, track, track)
+	rounded(dc, progressX(), 239, 120, 4, 4, accent, accent)
+}
+func renderCategoryHeader(dc uintptr, p palette) {
+	fillRect(dc, 32, 254, 636, 28, p.bg)
+	txt(dc, "Categorias", 34, 254, 260, 28, boldFont, p.fg, 4|32)
+	total, active := 0, 0
+	for i := range cats {
+		if inPage(page, i) {
+			total++
+			if selected[i] {
+				active++
+			}
+		}
+	}
+	txt(dc, fmt.Sprintf("%d de %d selecionadas", active, total), 380, 254, 285, 28, smallFont, p.muted, 2|4|32)
 }
 func renderBody(dc uintptr, p palette) {
-	txt(dc, "Categorias", 34, 258, 310, 25, boldFont, p.fg, 0)
-	txt(dc, "Selecione o que deseja limpar", 380, 260, 285, 23, smallFont, p.muted, 2)
+	renderCategoryHeader(dc, p)
 	if page == 2 {
 		rounded(dc, 32, 411, 636, 95, 30, p.card, p.card)
 		txt(dc, "Sobre a otimização", 52, 424, 590, 25, boldFont, p.fg, 0)
@@ -429,13 +488,16 @@ func renderBody(dc uintptr, p palette) {
 		txt(dc, "Seus dados ficam intactos", 52, 424, 590, 25, boldFont, p.fg, 0)
 		txt(dc, "O alvo são pastas conhecidas de cache, não cookies ou senhas.", 52, 455, 590, 25, smallFont, p.muted, 0)
 	}
-	txt(dc, "SweepCleaner  •  6.9", 36, 602, 275, 28, smallFont, p.muted, 4|32)
+	rounded(dc, 32, 582, 636, 54, 28, p.card, p.border)
 }
 func renderDetail(dc uintptr, p palette) {
-	fillRect(dc, 36, 562, 630, 25, p.bg)
-	if detail != "" {
-		txt(dc, detail, 36, 562, 628, 25, smallFont, blend(p.bg, p.muted, statusMotion), 0)
+	fillRect(dc, 36, 556, 630, 24, p.bg)
+	if detail != "" && (scanned || lastClean || busy) {
+		txt(dc, detail, 36, 556, 628, 24, smallFont, blend(p.bg, p.muted, statusMotion), 4|32)
 	}
+	fillRect(dc, 45, 592, 278, 33, p.card)
+	rounded(dc, 54, 605, 8, 8, 8, p.accent, p.accent)
+	txt(dc, headline, 73, 592, 250, 33, subFont, p.fg, 4|32)
 }
 func drawControl(d *drawItem) {
 	if d == nil {
@@ -493,7 +555,7 @@ func renderControl(d *drawItem, graphics uintptr) {
 		i := id - idCheck
 		fillRect(dc, 0, 0, w, h, p.bg)
 		bg := blend(p.card, p.hover, math.Max(hover*.60, press*.9))
-		rounded(dc, 1, 1, w-2, h-2, 30, bg, bg)
+		rounded(dc, 1, 1, w-2, h-2, 22, bg, p.border)
 		iconTile(dc, categoryIcons[i], 12, 8, 34, 22, bg, p.accent)
 		txt(dc, cats[i].name, 57, 5, w-253, 23, font, p.fg, 0)
 		descs := []string{"Chrome, Edge, Firefox, Brave e outros", "Cache DirectX", "NVIDIA, AMD e Intel", "Discord e variantes", "Sem alteração há mais de 7 dias"}
@@ -544,10 +606,10 @@ func renderControl(d *drawItem, graphics uintptr) {
 	bg = blend(p.soft, bg, en)
 	edge = blend(p.border, edge, en)
 	fg = blend(p.muted, fg, en)
-	fillRect(dc, 0, 0, w, h, p.bg)
+	fillRect(dc, 0, 0, w, h, p.card)
 	inset := int(math.Round(press * 2))
-	rounded(dc, 1+inset, 1+inset, w-2-2*inset, h-2-2*inset, h, bg, bg)
-	kind, iconX := iconSearch, 32
+	rounded(dc, 1+inset, 1+inset, w-2-2*inset, h-2-2*inset, 19, bg, edge)
+	kind, iconX := iconSearch, 28
 	if id == idClean {
 		kind, iconX = iconSparkles, 20
 	} else if busy {

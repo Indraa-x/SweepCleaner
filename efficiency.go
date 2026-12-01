@@ -174,6 +174,7 @@ func efficiencyDialog(w uintptr, m uint32, wp, lp uintptr) uintptr {
 	case 0x134: // WM_CTLCOLORLISTBOX
 		p := baseColors(dark)
 		setColor.Call(wp, uintptr(p.fg))
+		setBkColor.Call(wp, uintptr(p.card))
 		brushColor.Call(wp, uintptr(p.card))
 		return dcBrush
 	case wmCommand:

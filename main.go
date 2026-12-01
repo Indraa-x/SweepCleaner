@@ -366,6 +366,10 @@ func proc(h uintptr, m uint32, w, l uintptr) uintptr {
 			captureLocalGlass()
 			return 0
 		}
+		if w == efficiencyTimer {
+			refreshEfficiency()
+			return 0
+		}
 	case 0x112: // WM_SYSCOMMAND
 		if w&0xfff0 == localGlassMenu {
 			toggleLocalGlass()
@@ -591,6 +595,7 @@ func main() {
 			dpi = int(v)
 		}
 	}
+	x, y, width, height := mainWindowBounds()
 	inst, _, _ := pModule.Call(0)
 	cl, _ := syscall.UTF16PtrFromString("SweepCleanerWin11")
 	ic, _, _ := pIcon.Call(0, 32512)
@@ -609,10 +614,7 @@ func main() {
 	}
 	wc := wndclass{Size: uint32(unsafe.Sizeof(wndclass{})), Proc: syscall.NewCallback(proc), Instance: inst, Icon: big, Cursor: cur, Class: uintptr(unsafe.Pointer(cl)), SmallIcon: small}
 	pRegister.Call(uintptr(unsafe.Pointer(&wc)))
-	style := uintptr(0x02CA0000)
-	rr := rect{R: int32(scale(700 + railWidth)), B: int32(scale(640))}
-	pAdjust.Call(uintptr(unsafe.Pointer(&rr)), style, 0, 0)
-	hwnd, _, _ = pCreate.Call(0, uintptr(unsafe.Pointer(cl)), uintptr(unsafe.Pointer(wide(appName))), style, 0x80000000, 0x80000000, uintptr(rr.R-rr.L), uintptr(rr.B-rr.T), 0, 0, inst, 0)
+	hwnd, _, _ = pCreate.Call(0, uintptr(unsafe.Pointer(cl)), uintptr(unsafe.Pointer(wide(appName))), mainWindowStyle, x, y, width, height, 0, 0, inst, 0)
 	if hwnd != 0 {
 		pSend.Call(hwnd, wmSetIcon, 0, small)
 		pSend.Call(hwnd, wmSetIcon, 1, big)

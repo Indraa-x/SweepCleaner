@@ -13,6 +13,7 @@ const (
 var (
 	localGlassEnabled  bool
 	localGlassActive   bool
+	localGlassExcluded bool
 	localGlassFrame    dibSurface
 	localGlassReduced  dibSurface
 	localGlassBlurred  []uint32
@@ -28,8 +29,8 @@ var (
 	clientToScreen     = user32.NewProc("ClientToScreen")
 	systemMetrics      = user32.NewProc("GetSystemMetrics")
 	excludeFromCapture = user32.NewProc("SetWindowDisplayAffinity")
-	beginGlassTimer    = user32.NewProc("SetTimer")
-	endGlassTimer      = user32.NewProc("KillTimer")
+	setUITimer         = user32.NewProc("SetTimer")
+	killUITimer        = user32.NewProc("KillTimer")
 	glassStretch       = gdi32.NewProc("StretchBlt")
 	glassStretchMode   = gdi32.NewProc("SetStretchBltMode")
 	getSystemMenu      = user32.NewProc("GetSystemMenu")
@@ -78,15 +79,8 @@ func startLocalGlass() {
 	if !localGlassEnabled || localGlassActive || hwnd == 0 || foreground != hwnd {
 		return
 	}
-	if ok, _, _ := excludeFromCapture.Call(hwnd, 0x11); ok == 0 { // WDA_EXCLUDEFROMCAPTURE
-		return
-	}
-	timer, _, _ := beginGlassTimer.Call(hwnd, localGlassTimer, 120, 0)
-	if timer == 0 {
-		excludeFromCapture.Call(hwnd, 0)
-		return
-	}
-	localGlassActive = true
+	timer, _, _ := setUITimer.Call(hwnd, localGlassTimer, 120, 0)
+	localGlassActive = timer != 0
 }
 
 func stopLocalGlass() {
@@ -94,9 +88,20 @@ func stopLocalGlass() {
 		return
 	}
 	localGlassActive = false
+	killUITimer.Call(hwnd, localGlassTimer)
+	pauseLocalGlass()
+}
+
+func pauseLocalGlass() {
+	if localGlassExcluded {
+		if ok, _, _ := excludeFromCapture.Call(hwnd, 0); ok != 0 {
+			localGlassExcluded = false
+		}
+	}
+	if !localGlassValid && localGlassReduced.dc == 0 && localGlassFrame.dc == 0 {
+		return
+	}
 	localGlassValid = false
-	endGlassTimer.Call(hwnd, localGlassTimer)
-	excludeFromCapture.Call(hwnd, 0)
 	flushGDI.Call()
 	clear(localGlassReduced.pixels)
 	clear(localGlassFrame.pixels)
@@ -132,29 +137,35 @@ func captureLocalGlass() {
 	clientToScreen.Call(hwnd, uintptr(unsafe.Pointer(&origin)))
 	width, height := area.R, area.B
 	if width <= 0 || height <= 0 || !withinDesktop(origin, width, height) {
-		if localGlassValid {
-			localGlassValid = false
-			invalidateGlassSurfaces()
-		}
+		pauseLocalGlass()
+		return
+	}
+	if !localGlassExcluded {
+		ok, _, _ := excludeFromCapture.Call(hwnd, 0x11) // WDA_EXCLUDEFROMCAPTURE
+		localGlassExcluded = ok != 0
+		// Give the compositor a frame before sampling the uncovered background.
 		return
 	}
 	dc, _, _ := screenDC.Call(0)
 	if dc == 0 {
+		pauseLocalGlass()
 		return
 	}
 	defer releaseScreenDC.Call(0, dc)
 	sw, sh := max(1, width/5), max(1, height/5)
 	if !localGlassReduced.ensure(dc, sw, sh) {
+		pauseLocalGlass()
 		return
 	}
 	glassStretchMode.Call(localGlassReduced.dc, 3) // COLORONCOLOR, before the software blur
 	ok, _, _ := glassStretch.Call(localGlassReduced.dc, 0, 0, uintptr(sw), uintptr(sh), dc,
 		uintptr(origin.X), uintptr(origin.Y), uintptr(width), uintptr(height), 0x00cc0020)
 	if ok == 0 {
+		pauseLocalGlass()
 		return
 	}
 	flushGDI.Call()
-	defer clear(localGlassReduced.pixels)
+	defer func() { clear(localGlassReduced.pixels) }()
 	size := int(sw * sh)
 	if len(localGlassSample) != size {
 		localGlassSample = make([]uint32, size)
@@ -180,6 +191,7 @@ func captureLocalGlass() {
 	clear(localGlassSample)
 	clear(localGlassPass)
 	if !localGlassFrame.ensure(dc, width, height) {
+		pauseLocalGlass()
 		return
 	}
 	for y := int32(0); y < sh; y++ {
@@ -189,7 +201,11 @@ func captureLocalGlass() {
 	glassStretchMode.Call(localGlassFrame.dc, 4) // HALFTONE
 	ok, _, _ = glassStretch.Call(localGlassFrame.dc, 0, 0, uintptr(width), uintptr(height), localGlassReduced.dc, 0, 0, uintptr(sw), uintptr(sh), 0xCC0020)
 	flushGDI.Call()
-	localGlassValid = ok != 0
+	if ok == 0 {
+		pauseLocalGlass()
+		return
+	}
+	localGlassValid = true
 	localGlassViewport = area
 	localGlassHash = hash
 	invalidateGlassSurfaces()

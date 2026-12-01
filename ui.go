@@ -451,7 +451,7 @@ func renderBody(dc uintptr, p palette) {
 		txt(dc, "Seus dados ficam intactos", 52, 424, 590, 25, boldFont, p.fg, 0)
 		txt(dc, "O alvo são pastas conhecidas de cache, não cookies ou senhas.", 52, 455, 590, 25, smallFont, p.muted, 0)
 	}
-	txt(dc, "SweepCleaner  •  7.5", 36, 602, 275, 28, smallFont, p.muted, 4|32)
+	txt(dc, "SweepCleaner  •  7.6", 36, 602, 275, 28, smallFont, p.muted, 4|32)
 }
 func renderDetail(dc uintptr, p palette) {
 	fillRect(dc, 36, 562, 630, 25, p.bg)

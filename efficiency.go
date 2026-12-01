@@ -17,6 +17,7 @@ const (
 	belowNormalPriority = 0x4000
 	dialogProcessList   = 20
 	idEfficiency        = 108
+	efficiencyTimer     = 4
 )
 
 type processChoice struct {
@@ -38,7 +39,6 @@ var (
 	imageName            = kernel32.NewProc("QueryFullProcessImageNameW")
 	getPriority          = kernel32.NewProc("GetPriorityClass")
 	setPriority          = kernel32.NewProc("SetPriorityClass")
-	queryExit            = kernel32.NewProc("GetExitCodeProcess")
 	enumProcessWindows   uintptr
 	efficiencyDialogProc uintptr
 )
@@ -76,7 +76,7 @@ func addProcessWindow(w, shell uintptr) uintptr {
 			return 1
 		}
 	}
-	const processSetAndQuery = 0x0200 | 0x1000
+	const processSetAndQuery = 0x0200 | 0x1000 | syscall.SYNCHRONIZE
 	h, err := syscall.OpenProcess(processSetAndQuery, false, pid)
 	if err != nil {
 		return 1
@@ -208,28 +208,57 @@ func restoreEfficiency() bool {
 		return true
 	}
 	h := uintptr(activeEfficiency.handle)
+	if processFinished() {
+		clearEfficiency()
+		return true
+	}
 	current, _, _ := getPriority.Call(h)
 	switch current {
 	case 0:
-		var exitCode uint32
-		ok, _, _ := queryExit.Call(h, uintptr(unsafe.Pointer(&exitCode)))
-		if ok == 0 || exitCode == 259 {
+		if !processFinished() {
 			return false
 		}
 	case belowNormalPriority:
-		if ok, _, _ := setPriority.Call(h, normalPriority); ok == 0 {
+		if ok, _, _ := setPriority.Call(h, normalPriority); ok == 0 && !processFinished() {
 			return false
 		}
 	}
+	clearEfficiency()
+	return true
+}
+
+func processFinished() bool {
+	state, err := syscall.WaitForSingleObject(activeEfficiency.handle, 0)
+	return err == nil && state == syscall.WAIT_OBJECT_0
+}
+
+func clearEfficiency() {
 	syscall.CloseHandle(activeEfficiency.handle)
 	activeEfficiency = processChoice{}
-	return true
+	if hwnd != 0 {
+		killUITimer.Call(hwnd, efficiencyTimer)
+		invalidateEfficiency()
+	}
+}
+
+func refreshEfficiency() {
+	if activeEfficiency.handle != 0 && processFinished() {
+		clearEfficiency()
+	}
+}
+
+func invalidateEfficiency() {
+	if page == 2 {
+		invalidateParent(drawBody)
+		invalidateControl(controlIndex(idEfficiency))
+	}
 }
 
 func changeEfficiency() {
 	if page != 2 || busy {
 		return
 	}
+	refreshEfficiency()
 	if activeEfficiency.handle != 0 {
 		if !showAppDialog(hwnd, "Modo de eficiência", "Restaurar a prioridade de "+activeEfficiency.name+"?", "Restaurar") {
 			return
@@ -248,7 +277,13 @@ func changeEfficiency() {
 			return
 		}
 		activeEfficiency = choice
+		if timer, _, _ := setUITimer.Call(hwnd, efficiencyTimer, 500, 0); timer == 0 {
+			message := "O Windows não iniciou o monitoramento. A prioridade foi restaurada."
+			if !restoreEfficiency() {
+				message = "O Windows não iniciou o monitoramento. Use Restaurar prioridade para desfazer a mudança."
+			}
+			showAppDialog(hwnd, "Modo de eficiência", message, "")
+		}
 	}
-	invalidateParent(drawBody)
-	invalidateControl(controlIndex(idEfficiency))
+	invalidateEfficiency()
 }

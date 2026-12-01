@@ -1,4 +1,8 @@
-# SweepCleaner 7.5
+# SweepCleaner 7.6
+
+A janela inicial se ajusta à área útil da tela. O modo de eficiência volta ao estado normal da interface assim que a sessão selecionada termina. O vidro local deixa de excluir a janela de capturas quando ela fica parcialmente fora do monitor e retoma o desfoque quando volta à área visível.
+
+## Otimizações introduzidas na versão 7.5
 
 Na análise, o SweepCleaner usa os atributos Win32 que o Windows já devolve ao enumerar os arquivos. Os diretórios continuam sendo verificados, e a confirmação e as verificações individuais antes de uma remoção continuam obrigatórias.
 
@@ -65,7 +69,7 @@ Windows 11 x64, portátil, Go e Win32/GDI+. Nova barra lateral com cinco página
 ```powershell
 $env:GOOS='windows'; $env:GOARCH='amd64'; $env:CGO_ENABLED='0'
 $env:GO111MODULE='on'
-go build -trimpath -ldflags='-H windowsgui -s -w' -o SweepCleaner-7.5.exe .
+go build -trimpath -ldflags='-H windowsgui -s -w' -o SweepCleaner-7.6.exe .
 ```
 
 ## Validação das versões anteriores

@@ -188,7 +188,7 @@ func refresh() {
 		invalidateParent(drawSummary)
 	}
 	enableControl(controlIndex(idScan), !busy)
-	enableControl(controlIndex(idEfficiency), !busy)
+
 	for i := range checks {
 		enableControl(i, !busy)
 	}
@@ -217,7 +217,7 @@ func createUI() {
 	}
 	scanButton = control("BUTTON", "Analisar caches", wsTab|0xB, railWidth+337, 593, 142, 40, idScan, font)
 	cleanButton = control("BUTTON", "Limpar selecionados", wsTab|0xB, railWidth+489, 593, 179, 40, idClean, font)
-	efficiencyButton = control("BUTTON", "Gerenciar eficiência", wsTab|0xB, railWidth+481, 434, 166, 40, idEfficiency, font)
+
 	createSettingsControls()
 	registerMotionControls()
 	navActive[0] = 1
@@ -325,8 +325,6 @@ func proc(h uintptr, m uint32, w, l uintptr) uintptr {
 			startScan()
 		case idClean:
 			startClean()
-		case idEfficiency:
-			changeEfficiency()
 		default:
 			i := int(w&0xffff) - idCheck
 			if i >= 0 && i < 5 && !busy && inPage(page, i) {
@@ -366,10 +364,6 @@ func proc(h uintptr, m uint32, w, l uintptr) uintptr {
 			captureLocalGlass()
 			return 0
 		}
-		if w == efficiencyTimer {
-			refreshEfficiency()
-			return 0
-		}
 	case 0x112: // WM_SYSCOMMAND
 		if w&0xfff0 == localGlassMenu {
 			toggleLocalGlass()
@@ -393,10 +387,6 @@ func proc(h uintptr, m uint32, w, l uintptr) uintptr {
 	case wmClose:
 		if busy {
 			showAppDialog(h, appName, "Aguarde a operação terminar antes de fechar.", "")
-			return 0
-		}
-		if !restoreEfficiency() {
-			showAppDialog(h, "Modo de eficiência", "Não foi possível restaurar a prioridade. Tente novamente antes de fechar.", "")
 			return 0
 		}
 		pDestroy.Call(h)
@@ -576,7 +566,6 @@ func main() {
 	}
 	runtime.LockOSThread()
 	loadAppFonts()
-	defer restoreEfficiency()
 	defer releaseAppFonts()
 	initSmooth()
 	defer endSmooth()

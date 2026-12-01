@@ -27,7 +27,6 @@ var (
 	roundRect  = gdi32.NewProc("RoundRect")
 	setColor   = gdi32.NewProc("SetTextColor")
 	setMode    = gdi32.NewProc("SetBkMode")
-	setBkColor = gdi32.NewProc("SetBkColor")
 	polyline   = gdi32.NewProc("Polyline")
 	memDC      = gdi32.NewProc("CreateCompatibleDC")
 	delDC      = gdi32.NewProc("DeleteDC")
@@ -432,17 +431,7 @@ func renderProgress(dc uintptr, p palette) {
 func renderBody(dc uintptr, p palette) {
 	txt(dc, "Categorias", 34, 258, 310, 25, boldFont, p.fg, 0)
 	txt(dc, "Selecione o que deseja limpar", 380, 260, 285, 23, smallFont, p.muted, 2)
-	if page == 2 {
-		rounded(dc, 32, 411, 636, 95, 30, p.card, p.card)
-		title := "Modo de eficiência"
-		note := "Reduz a prioridade de CPU de um app em segundo plano."
-		if activeEfficiency.handle != 0 {
-			title = "Modo de eficiência ativo"
-			note = fmt.Sprintf("%s (PID %d)", activeEfficiency.name, activeEfficiency.pid)
-		}
-		txt(dc, title, 52, 424, 406, 25, boldFont, p.fg, 0)
-		txt(dc, note, 52, 455, 406, 34, smallFont, p.muted, 0)
-	} else if page == 3 {
+	if page == 3 {
 		rounded(dc, 32, 359, 636, 116, 30, p.card, p.card)
 		txt(dc, "Limpeza seletiva", 52, 375, 590, 26, boldFont, p.fg, 0)
 		txt(dc, "Somente arquivos em Temp sem alteração há pelo menos 7 dias.", 52, 407, 590, 25, smallFont, p.muted, 0)
@@ -452,7 +441,7 @@ func renderBody(dc uintptr, p palette) {
 		txt(dc, "Seus dados ficam intactos", 52, 424, 590, 25, boldFont, p.fg, 0)
 		txt(dc, "O alvo são pastas conhecidas de cache, não cookies ou senhas.", 52, 455, 590, 25, smallFont, p.muted, 0)
 	}
-	txt(dc, "SweepCleaner  •  7.7", 36, 602, 275, 28, smallFont, p.muted, 4|32)
+	txt(dc, "SweepCleaner  •  7.8", 36, 602, 275, 28, smallFont, p.muted, 4|32)
 }
 func renderDetail(dc uintptr, p palette) {
 	fillRect(dc, 36, 562, 630, 25, p.bg)
@@ -558,12 +547,6 @@ func renderControl(d *drawItem, graphics uintptr) {
 	if id == idScan && busy {
 		label = "Aguarde…"
 	}
-	if id == idEfficiency {
-		label = "Gerenciar eficiência"
-		if activeEfficiency.handle != 0 {
-			label = "Restaurar prioridade"
-		}
-	}
 	if id == idClean {
 		bg = blend(bg, p.fg, hover*.08+press*.12)
 		edge = bg
@@ -574,18 +557,12 @@ func renderControl(d *drawItem, graphics uintptr) {
 	bg = blend(p.soft, bg, en)
 	edge = blend(p.border, edge, en)
 	fg = blend(p.muted, fg, en)
-	backdrop := p.bg
-	if id == idEfficiency {
-		backdrop = p.card
-	}
-	fillRect(dc, 0, 0, w, h, backdrop)
+	fillRect(dc, 0, 0, w, h, p.bg)
 	inset := int(math.Round(press * 2))
 	rounded(dc, 1+inset, 1+inset, w-2-2*inset, h-2-2*inset, h, bg, bg)
 	kind, iconX := iconSearch, 32
 	if id == idClean {
 		kind, iconX = iconSparkles, 20
-	} else if id == idEfficiency {
-		kind, iconX = iconChip, 13
 	} else if busy {
 		kind, iconX = iconScan, 23
 	}

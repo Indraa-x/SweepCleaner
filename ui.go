@@ -1,0 +1,605 @@
+//go:build windows
+
+package main
+
+import (
+	"fmt"
+	"math"
+	"syscall"
+	"unsafe"
+)
+
+var (
+	dwm        = syscall.NewLazyDLL("dwmapi.dll").NewProc("DwmSetWindowAttribute")
+	begin      = user32.NewProc("BeginPaint")
+	end        = user32.NewProc("EndPaint")
+	invalid    = user32.NewProc("InvalidateRect")
+	fill       = user32.NewProc("FillRect")
+	drawText   = user32.NewProc("DrawTextW")
+	client     = user32.NewProc("GetClientRect")
+	stock      = gdi32.NewProc("GetStockObject")
+	brushColor = gdi32.NewProc("SetDCBrushColor")
+	penColor   = gdi32.NewProc("SetDCPenColor")
+	pen        = gdi32.NewProc("CreatePen")
+	selectObj  = gdi32.NewProc("SelectObject")
+	deleteObj  = gdi32.NewProc("DeleteObject")
+	roundRect  = gdi32.NewProc("RoundRect")
+	setColor   = gdi32.NewProc("SetTextColor")
+	setMode    = gdi32.NewProc("SetBkMode")
+	polyline   = gdi32.NewProc("Polyline")
+	memDC      = gdi32.NewProc("CreateCompatibleDC")
+	bitmap     = gdi32.NewProc("CreateCompatibleBitmap")
+	delDC      = gdi32.NewProc("DeleteDC")
+	bitBlt     = gdi32.NewProc("BitBlt")
+)
+
+type palette struct{ bg, sidebar, card, border, fg, muted, accent, accentText, hover, soft uint32 }
+
+var dcBrush, dcPen uintptr
+var lastThemeAmount = -1.0
+var framePalette palette
+var contentBase, frameContent palette
+var lastRevealAmount = -1.0
+
+func rgb(r, g, b uint32) uint32 { return r | g<<8 | b<<16 }
+func baseColors(isDark bool) palette {
+	if isDark {
+		return palette{rgb(27, 27, 30), rgb(27, 27, 30), rgb(42, 42, 46), rgb(58, 58, 62), rgb(245, 245, 247), rgb(166, 166, 173), rgb(85, 155, 255), rgb(12, 22, 40), rgb(53, 53, 59), rgb(47, 47, 51)}
+	}
+	return palette{rgb(242, 242, 247), rgb(242, 242, 247), rgb(255, 255, 255), rgb(226, 226, 233), rgb(29, 29, 31), rgb(103, 103, 113), rgb(0, 102, 214), rgb(255, 255, 255), rgb(235, 239, 247), rgb(232, 232, 238)}
+}
+func colors() palette {
+	t := themeMotion
+	if t == lastThemeAmount {
+		return framePalette
+	}
+	a, b := baseColors(false), baseColors(true)
+	lastThemeAmount = t
+	framePalette = palette{blend(a.bg, b.bg, t), blend(a.sidebar, b.sidebar, t), blend(a.card, b.card, t), blend(a.border, b.border, t), blend(a.fg, b.fg, t), blend(a.muted, b.muted, t), blend(a.accent, b.accent, t), blend(a.accentText, b.accentText, t), blend(a.hover, b.hover, t), blend(a.soft, b.soft, t)}
+	return framePalette
+}
+func contentColors(p palette) palette {
+	t := reveal()
+	if p == contentBase && t == lastRevealAmount {
+		return frameContent
+	}
+	contentBase, lastRevealAmount = p, t
+	p.card = blend(p.bg, p.card, t)
+	p.border = blend(p.bg, p.border, t)
+	p.fg = blend(p.bg, p.fg, t)
+	p.muted = blend(p.bg, p.muted, t)
+	p.accent = blend(p.bg, p.accent, t)
+	p.soft = blend(p.bg, p.soft, t)
+	p.hover = blend(p.bg, p.hover, t)
+	p.accentText = blend(p.bg, p.accentText, t)
+	frameContent = p
+	return p
+}
+func systemDark() bool {
+	var k syscall.Handle
+	if syscall.RegOpenKeyEx(syscall.HKEY_CURRENT_USER, wide(`Software\Microsoft\Windows\CurrentVersion\Themes\Personalize`), 0, syscall.KEY_QUERY_VALUE, &k) != nil {
+		return false
+	}
+	defer syscall.RegCloseKey(k)
+	var value, typ uint32
+	sz := uint32(4)
+	return syscall.RegQueryValueEx(k, wide("AppsUseLightTheme"), nil, &typ, (*byte)(unsafe.Pointer(&value)), &sz) == nil && value == 0
+}
+func applyTheme() {
+	var d uint32
+	if dark {
+		d = 1
+	}
+	dwm.Call(hwnd, 20, uintptr(unsafe.Pointer(&d)), 4)
+	var corner uint32 = 2
+	dwm.Call(hwnd, 33, uintptr(unsafe.Pointer(&corner)), 4)
+	c := baseColors(dark).bg
+	dwm.Call(hwnd, 35, uintptr(unsafe.Pointer(&c)), 4)
+}
+func rc(x, y, w, h int) rect {
+	x += contentOffset
+	return rect{int32(scale(x)), int32(scale(y)), int32(scale(x + w)), int32(scale(y + h))}
+}
+func fillRect(dc uintptr, x, y, w, h int, c uint32) {
+	r := rc(x, y, w, h)
+	brushColor.Call(dc, uintptr(c))
+	fill.Call(dc, uintptr(unsafe.Pointer(&r)), dcBrush)
+}
+func rounded(dc uintptr, x, y, w, h, r int, c, edge uint32) {
+	x += contentOffset
+	if smoothShape(x, y, w, h, r, c, edge, false) {
+		return
+	}
+	brushColor.Call(dc, uintptr(c))
+	penColor.Call(dc, uintptr(edge))
+	ob, _, _ := selectObj.Call(dc, dcBrush)
+	op, _, _ := selectObj.Call(dc, dcPen)
+	roundRect.Call(dc, scale(x), scale(y), scale(x+w), scale(y+h), scale(r), scale(r))
+	selectObj.Call(dc, ob)
+	selectObj.Call(dc, op)
+}
+func txt(dc uintptr, s string, x, y, w, h int, f uintptr, c uint32, flags uintptr) {
+	r := rc(x, y, w, h)
+	old, _, _ := selectObj.Call(dc, f)
+	setColor.Call(dc, uintptr(c))
+	drawText.Call(dc, uintptr(unsafe.Pointer(wide(s))), ^uintptr(0), uintptr(unsafe.Pointer(&r)), flags|0x800)
+	selectObj.Call(dc, old)
+}
+func stroke(dc uintptr, c uint32, width int, pts ...int) {
+	var points [12]point
+	line := points[:len(pts)/2]
+	for i := range line {
+		line[i] = point{int32(scale(pts[2*i] + contentOffset)), int32(scale(pts[2*i+1]))}
+	}
+	if smoothStroke(c, int(scale(width)), line) {
+		return
+	}
+	p, _, _ := pen.Call(0, scale(width), uintptr(c))
+	o, _, _ := selectObj.Call(dc, p)
+	polyline.Call(dc, uintptr(unsafe.Pointer(&line[0])), uintptr(len(line)))
+	selectObj.Call(dc, o)
+	deleteObj.Call(p)
+}
+func glyph(dc uintptr, kind, x, y int, c uint32) {
+	switch kind {
+	case 0: // browser
+		stroke(dc, c, 2, x+1, y+4, x+21, y+4, x+21, y+20, x+1, y+20, x+1, y+4)
+		stroke(dc, c, 1, x+2, y+9, x+20, y+9)
+	case 1:
+		stroke(dc, c, 2, x+12, y+1, x+3, y+13, x+10, y+13, x+8, y+23, x+20, y+9, x+13, y+9, x+12, y+1)
+	case 2:
+		stroke(dc, c, 2, x+2, y+4, x+22, y+4, x+22, y+18, x+2, y+18, x+2, y+4)
+		stroke(dc, c, 2, x+12, y+18, x+12, y+22, x+5, y+22, x+19, y+22)
+	case 3:
+		for _, a := range [][2]int{{1, 2}, {13, 2}, {1, 14}, {13, 14}} {
+			rounded(dc, x+a[0], y+a[1], 9, 9, 3, c, c)
+		}
+	case 4:
+		stroke(dc, c, 2, x+5, y+6, x+20, y+6, x+18, y+22, x+7, y+22, x+5, y+6)
+		stroke(dc, c, 2, x+2, y+6, x+23, y+6)
+		stroke(dc, c, 2, x+9, y+3, x+15, y+3)
+	}
+}
+
+type paintStruct struct {
+	DC                 uintptr
+	Erase              int32
+	R                  rect
+	Restore, IncUpdate int32
+	Reserved           [32]byte
+}
+type drawItem struct {
+	Type, ID, ItemID, Action, State uint32
+	HWND, DC                        uintptr
+	R                               rect
+	Data                            uintptr
+}
+
+type frameBuffer struct {
+	dc, bmp, old, graphics uintptr
+	w, h                   int32
+}
+
+var parentBuffer frameBuffer
+
+type controlBuffer struct {
+	frameBuffer
+	dirty bool
+	state uint32
+}
+
+var controlBuffers [17]controlBuffer
+
+func releaseControls() {
+	for i := range controlBuffers {
+		controlBuffers[i].release()
+	}
+}
+
+func invalidateControl(i int) {
+	controlBuffers[i].dirty = true
+	c := &uiControls[i]
+	if c.visible && c.window != 0 {
+		invalid.Call(c.window, 0, 0)
+	}
+}
+
+func (b *frameBuffer) release() {
+	if b.dc != 0 {
+		if b.graphics != 0 {
+			gpDeleteGraphics.Call(b.graphics)
+		}
+		if b.old != 0 {
+			selectObj.Call(b.dc, b.old)
+		}
+		if b.bmp != 0 {
+			deleteObj.Call(b.bmp)
+		}
+		delDC.Call(b.dc)
+	}
+	*b = frameBuffer{}
+}
+func (b *frameBuffer) ensure(dc uintptr, w, h int32) uintptr {
+	if w <= 0 || h <= 0 {
+		return 0
+	}
+	if b.dc != 0 && b.w >= w && b.h >= h {
+		return b.dc
+	}
+	w = int32(math.Max(float64(w), float64(b.w)))
+	h = int32(math.Max(float64(h), float64(b.h)))
+	b.release()
+	b.dc, _, _ = memDC.Call(dc)
+	if b.dc == 0 {
+		return 0
+	}
+	b.bmp, _, _ = bitmap.Call(dc, uintptr(w), uintptr(h))
+	if b.bmp == 0 {
+		b.release()
+		return 0
+	}
+	b.old, _, _ = selectObj.Call(b.dc, b.bmp)
+	if b.old == 0 || b.old == ^uintptr(0) {
+		b.old = 0
+		b.release()
+		return 0
+	}
+	b.w = w
+	b.h = h
+	selectObj.Call(b.dc, dcBrush)
+	setMode.Call(b.dc, 1)
+	b.graphics = makeGraphics(b.dc)
+	return b.dc
+}
+
+type paintParts uint8
+
+const (
+	drawRailBase paintParts = 1 << iota
+	drawIndicator
+	drawHeader
+	drawBody
+	drawSummary
+	drawProgress
+	drawDetail
+	drawAll = drawRailBase | drawHeader | drawBody
+)
+
+var parentDirty = drawAll
+
+func invalidateParent(parts paintParts) {
+	if parts == 0 {
+		return
+	}
+	if parts&drawRailBase != 0 {
+		parts &^= drawIndicator
+	}
+	if parts&drawBody != 0 {
+		parts &^= drawSummary | drawProgress | drawDetail
+	} else if parts&drawSummary != 0 {
+		parts &^= drawProgress
+	}
+	pending := parentDirty
+	if pending&drawBody != 0 {
+		pending |= drawSummary | drawProgress | drawDetail
+	} else if pending&drawSummary != 0 {
+		pending |= drawProgress
+	}
+	if pending&drawRailBase != 0 {
+		pending |= drawIndicator
+	}
+	newParts := parts &^ pending
+	parentDirty |= newParts
+	if newParts == drawAll {
+		invalid.Call(hwnd, 0, 0)
+		return
+	}
+	regions := [...]struct {
+		part                paintParts
+		x, y, width, height int
+	}{
+		{drawRailBase, 0, 0, railWidth, 640},
+		{drawIndicator, 0, 0, 5, 640},
+		{drawHeader, railWidth, 0, 700, 100},
+		{drawBody, railWidth, 100, 700, 540},
+		{drawSummary, railWidth + 31, 109, 638, 140},
+		{drawProgress, railWidth + 55, 238, 590, 7},
+		{drawDetail, railWidth + 36, 562, 630, 39},
+	}
+	for _, region := range regions {
+		if newParts&region.part != 0 {
+			r := rc(region.x, region.y, region.width, region.height)
+			invalid.Call(hwnd, uintptr(unsafe.Pointer(&r)), 0)
+		}
+	}
+}
+
+func paint(h uintptr) {
+	var ps paintStruct
+	dc, _, _ := begin.Call(h, uintptr(unsafe.Pointer(&ps)))
+	defer end.Call(h, uintptr(unsafe.Pointer(&ps)))
+	if dc == 0 || ps.R.R <= ps.R.L || ps.R.B <= ps.R.T {
+		return
+	}
+	var r rect
+	client.Call(h, uintptr(unsafe.Pointer(&r)))
+	haveBuffer := parentBuffer.dc != 0 && parentBuffer.w >= r.R && parentBuffer.h >= r.B
+	m := parentBuffer.ensure(dc, r.R, r.B)
+	if m == 0 {
+		setMode.Call(dc, 1)
+		render(dc, 0, drawAll)
+		return
+	}
+	if !haveBuffer {
+		parentDirty = drawAll
+	}
+	if parentDirty != 0 {
+		render(m, parentBuffer.graphics, parentDirty)
+		parentDirty = 0
+	}
+	blitRect(dc, m, ps.R)
+}
+func blitRect(dc, source uintptr, r rect) {
+	bitBlt.Call(dc, uintptr(r.L), uintptr(r.T), uintptr(r.R-r.L), uintptr(r.B-r.T), source, uintptr(r.L), uintptr(r.T), 0xCC0020)
+}
+func headingShift() int {
+	return int(math.Round(6 * (1 - easeOut(math.Min(entrance, pageMotion)))))
+}
+func render(dc, graphics uintptr, parts paintParts) {
+	defer beginGraphics(dc, graphics)()
+	p := colors()
+	if parts&drawRailBase != 0 {
+		drawRail(dc, p)
+	} else if parts&drawIndicator != 0 {
+		drawRailIndicator(dc, p)
+	}
+	p = contentColors(p)
+	contentOffset = railWidth
+	defer func() { contentOffset = 0 }()
+	if parts&drawHeader != 0 {
+		fillRect(dc, 0, 0, 700, 100, p.bg)
+		shift := headingShift()
+		txt(dc, pageTitles[page], 32, 21+shift, 636, 47, titleFont, p.fg, 0)
+		txt(dc, pageSubtitles[page], 34, 70+shift, 630, 25, subFont, p.muted, 0)
+	}
+	if parts&drawBody != 0 {
+		fillRect(dc, 0, 100, 700, 540, p.bg)
+		if page == 4 {
+			renderSettings(dc, p)
+		} else {
+			renderSummary(dc, p)
+			renderBody(dc, p)
+			renderDetail(dc, p)
+		}
+	} else if page == 4 {
+		if parts&drawDetail != 0 {
+			renderSettingsDetail(dc, p)
+		}
+	} else {
+		if parts&drawSummary != 0 {
+			renderSummary(dc, p)
+		} else if parts&drawProgress != 0 && busy {
+			renderProgress(dc, p)
+		}
+		if parts&drawDetail != 0 {
+			renderDetail(dc, p)
+		}
+	}
+}
+func renderSummary(dc uintptr, p palette) {
+	// Large calm summary, with a circular icon and an optional progress capsule.
+	fillRect(dc, 31, 109, 638, 140, p.bg)
+	rounded(dc, 32, 110, 636, 138, 44, p.card, p.card)
+	label, value, note := "Espaço recuperável", "—", "Inicie uma análise para descobrir."
+	if scanned {
+		value = format(int64(summaryBytes))
+		note = fmt.Sprintf("%d arquivos selecionados", selectedFiles)
+	}
+	if lastClean {
+		label = "Cache removido"
+		value = format(int64(summaryBytes))
+		note = "Tamanho estimado dos arquivos"
+	}
+	if busy {
+		note = headline
+	}
+	txt(dc, label, 56, 128, 490, 23, subFont, p.muted, 0)
+	txt(dc, value, 53, 152, 470, 61, bigFont, blend(p.card, p.fg, .35+.65*statusMotion), 0)
+	txt(dc, note, 56, 215, 490, 22, smallFont, blend(p.card, p.muted, statusMotion), 0)
+	symbol := p.accent
+	if lastClean {
+		symbol = blend(p.accent, rgb(53, 190, 117), easeOut(completionMotion))
+	}
+	halo := blend(p.card, symbol, .10)
+	rounded(dc, 566, 145, 70, 70, 70, halo, halo)
+	if lastClean {
+		v := easeOut(completionMotion)
+		d := int(math.Round(36 + 8*v))
+		rounded(dc, 601-d/2, 180-d/2, d, d, d, symbol, symbol)
+		stroke(dc, blend(symbol, p.accentText, v), 3, 590, 180, 598, 188, 612, 173)
+	} else {
+		rounded(dc, 588, 165, 26, 25, 9, symbol, symbol)
+		rounded(dc, 592, 157, 18, 11, 7, symbol, symbol)
+		stroke(dc, p.accentText, 2, 594, 178, 600, 184, 609, 174)
+	}
+	if busy {
+		renderProgress(dc, p)
+	}
+}
+func progressX() int {
+	if !motionAllowed {
+		return 56
+	}
+	return 56 + int(468*(.5-.5*math.Cos(progressPhase*2*math.Pi)))
+}
+func renderProgress(dc uintptr, p palette) {
+	fillRect(dc, 55, 238, 590, 7, p.card)
+	rounded(dc, 56, 239, 588, 4, 4, p.soft, p.soft)
+	rounded(dc, progressX(), 239, 120, 4, 4, p.accent, p.accent)
+}
+func renderBody(dc uintptr, p palette) {
+	txt(dc, "Categorias", 34, 258, 310, 25, boldFont, p.fg, 0)
+	txt(dc, "Selecione o que deseja limpar", 380, 260, 285, 23, smallFont, p.muted, 2)
+	if page == 2 {
+		rounded(dc, 32, 411, 636, 95, 30, p.card, p.card)
+		txt(dc, "Sobre a otimização", 52, 424, 590, 25, boldFont, p.fg, 0)
+		txt(dc, "Shaders são recriados conforme necessário. Não há garantia de FPS.", 52, 455, 590, 25, smallFont, p.muted, 0)
+	} else if page == 3 {
+		rounded(dc, 32, 359, 636, 116, 30, p.card, p.card)
+		txt(dc, "Limpeza seletiva", 52, 375, 590, 26, boldFont, p.fg, 0)
+		txt(dc, "Somente arquivos em Temp sem alteração há pelo menos 7 dias.", 52, 407, 590, 25, smallFont, p.muted, 0)
+		txt(dc, "A categoria é opcional. Feche os programas antes de limpar.", 52, 434, 590, 25, smallFont, p.muted, 0)
+	} else if page == 1 {
+		rounded(dc, 32, 411, 636, 95, 30, p.card, p.card)
+		txt(dc, "Seus dados ficam intactos", 52, 424, 590, 25, boldFont, p.fg, 0)
+		txt(dc, "O alvo são pastas conhecidas de cache, não cookies ou senhas.", 52, 455, 590, 25, smallFont, p.muted, 0)
+	}
+	txt(dc, "SweepCleaner  •  6.7", 36, 602, 275, 28, smallFont, p.muted, 4|32)
+}
+func renderDetail(dc uintptr, p palette) {
+	fillRect(dc, 36, 562, 630, 25, p.bg)
+	if detail != "" {
+		txt(dc, detail, 36, 562, 628, 25, smallFont, blend(p.bg, p.muted, statusMotion), 0)
+	}
+}
+func drawControl(d *drawItem) {
+	if d == nil {
+		return
+	}
+	w, h := d.R.R-d.R.L, d.R.B-d.R.T
+	if w <= 0 || h <= 0 {
+		return
+	}
+	b := &controlBuffers[controlIndex(int(d.ID))]
+	state := d.State & (1 | 4 | 16)
+	haveBuffer := b.dc != 0 && b.w >= w && b.h >= h
+	m := b.ensure(d.DC, w, h)
+	if m == 0 {
+		setMode.Call(d.DC, 1)
+		renderControl(d, 0)
+		return
+	}
+	if !haveBuffer || b.dirty || b.state != state {
+		item := *d
+		item.DC = m
+		renderControl(&item, b.graphics)
+		b.dirty, b.state = false, state
+	}
+	blitRect(d.DC, m, d.R)
+}
+func renderControl(d *drawItem, graphics uintptr) {
+	if d == nil {
+		return
+	}
+	p := colors()
+	dc := d.DC
+	defer beginGraphics(dc, graphics)()
+	id := int(d.ID)
+	w := (int(d.R.R)*96 + dpi - 1) / dpi
+	h := (int(d.R.B)*96 + dpi - 1) / dpi
+	idx := controlIndex(id)
+	motion := &uiControls[idx]
+	hover, press, en := motion.hover, math.Max(motion.press, motion.click*.65), motion.enabledAmount
+	if !motionAllowed {
+		press = truth(d.State&1 != 0)
+		en = truth(d.State&4 == 0)
+	}
+	focus := d.State&16 != 0
+	if id >= idNav && id < idNav+5 {
+		renderNav(d, w, h, p, hover, press, focus)
+		return
+	}
+	p = contentColors(p)
+	if settingsControl(id) {
+		renderSettingsControl(d, w, h, p, hover, press, focus)
+		return
+	}
+	if id >= idCheck && id < idCheck+5 {
+		i := id - idCheck
+		fillRect(dc, 0, 0, w, h, p.bg)
+		bg := blend(p.card, p.hover, math.Max(hover*.60, press*.9))
+		rounded(dc, 1, 1, w-2, h-2, 30, bg, bg)
+		iconBg := blend(bg, p.accent, .10)
+		rounded(dc, 12, 8, 34, 34, 34, iconBg, iconBg)
+		glyph(dc, i, 17, 13, p.accent)
+		txt(dc, cats[i].name, 57, 5, w-253, 23, font, p.fg, 0)
+		descs := []string{"Chrome, Edge, Firefox, Brave e outros", "Cache DirectX", "NVIDIA, AMD e Intel", "Discord e variantes", "Sem alteração há mais de 7 dias"}
+		txt(dc, descs[i], 57, 26, w-253, 20, smallFont, p.muted, 0)
+		v := "—"
+		if scanned {
+			v = format(int64(rowBytes[i]))
+		} else if busy {
+			v = "…"
+		}
+		txt(dc, v, w-178, 0, 103, h, font, p.fg, 2|4|32)
+		// Animated capsule switch; thumb moves continuously, not a square checkbox.
+		sel := rowMotion[i]
+		track := blend(p.soft, p.accent, sel)
+		track = blend(p.soft, track, en)
+		rounded(dc, w-60, 12, 43, 25, 25, track, track)
+		thumbX := w - 57 + int(math.Round(sel*18))
+		thumb := blend(p.bg, rgb(255, 255, 255), reveal())
+		stretch := int(math.Round(press * 3))
+		thumbX -= int(math.Round(sel * float64(stretch)))
+		rounded(dc, thumbX, 15, 19+stretch, 19, 19, thumb, thumb)
+		if focus {
+			roundedFocus(dc, w, h, p.accent)
+		}
+		return
+	}
+
+	bg := p.card
+	edge := p.border
+	fg := p.fg
+	label := "Analisar"
+	if id == idClean {
+		bg = p.accent
+		edge = p.accent
+		fg = p.accentText
+		label = "Limpar selecionados"
+	}
+	if id == idMotion {
+		label = "Reduzir movimento"
+		if reduceMotion {
+			label = "Restaurar movimento"
+		}
+		bg = p.soft
+		edge = bg
+	}
+	if id == 103 {
+		label = "Tema escuro"
+		if dark {
+			label = "Tema claro"
+		}
+		bg = p.card
+		edge = p.card
+	}
+	if id == idScan && busy {
+		label = "Aguarde…"
+	}
+	if id == idClean {
+		bg = blend(bg, p.fg, hover*.08+press*.12)
+		edge = bg
+	} else {
+		bg = blend(bg, p.hover, math.Max(hover*.8, press))
+		edge = blend(edge, p.border, hover)
+	}
+	bg = blend(p.soft, bg, en)
+	edge = blend(p.border, edge, en)
+	fg = blend(p.muted, fg, en)
+	back := p.bg
+	if id == 103 || id == idMotion {
+		back = p.card
+	}
+	fillRect(dc, 0, 0, w, h, back)
+	inset := int(math.Round(press * 2))
+	rounded(dc, 1+inset, 1+inset, w-2-2*inset, h-2-2*inset, h, bg, bg)
+	txt(dc, label, 0, inset, w, h-2*inset, subFont, fg, 1|4|32)
+
+	if focus {
+		roundedFocus(dc, w, h, p.accent)
+	}
+}
+func roundedFocus(dc uintptr, w, h int, c uint32) {
+	smoothShape(3, 3, w-6, h-6, 24, 0, c, true)
+}

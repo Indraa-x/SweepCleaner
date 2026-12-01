@@ -156,6 +156,7 @@ func enableControl(i int, enabled bool) {
 	invalidateControl(i)
 }
 func control(class, text string, style uintptr, x, y, w, h, id int, f uintptr) uintptr {
+	glassControlPos[controlIndex(id)] = point{int32(x), int32(y)}
 	r, _, _ := pCreate.Call(0, uintptr(unsafe.Pointer(wide(class))), uintptr(unsafe.Pointer(wide(text))), style|wsChild|wsVisible, scale(x), scale(y), scale(w), scale(h), hwnd, uintptr(id), 0, 0)
 	pSend.Call(r, wmSetFont, f, 1)
 	return r
@@ -531,6 +532,8 @@ func main() {
 	runtime.LockOSThread()
 	loadAppFonts()
 	defer releaseAppFonts()
+	prepareGlass()
+	defer releaseGlass()
 	initSmooth()
 	defer endSmooth()
 	defer parentBuffer.release()

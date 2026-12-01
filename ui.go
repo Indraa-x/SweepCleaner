@@ -45,15 +45,15 @@ func rgb(r, g, b uint32) uint32 { return r | g<<8 | b<<16 }
 func baseColors(isDark bool) palette {
 	if isDark {
 		return palette{
-			bg: rgb(13, 19, 32), sidebar: rgb(17, 26, 42), card: rgb(22, 32, 51),
-			border: rgb(45, 60, 83), fg: rgb(242, 247, 255), muted: rgb(165, 181, 204),
-			accent: rgb(117, 223, 211), accentText: rgb(9, 37, 39), hover: rgb(35, 53, 75), soft: rgb(43, 56, 76),
+			bg: rgb(15, 22, 47), sidebar: rgb(25, 37, 71), card: rgb(33, 48, 82),
+			border: rgb(92, 118, 162), fg: rgb(246, 249, 255), muted: rgb(187, 204, 230),
+			accent: rgb(162, 246, 233), accentText: rgb(13, 42, 57), hover: rgb(50, 71, 114), soft: rgb(61, 78, 120),
 		}
 	}
 	return palette{
-		bg: rgb(239, 244, 250), sidebar: rgb(229, 237, 247), card: rgb(255, 255, 255),
-		border: rgb(208, 220, 236), fg: rgb(22, 37, 59), muted: rgb(75, 95, 124),
-		accent: rgb(0, 102, 97), accentText: rgb(255, 255, 255), hover: rgb(227, 243, 245), soft: rgb(220, 231, 243),
+		bg: rgb(223, 236, 254), sidebar: rgb(240, 247, 255), card: rgb(245, 252, 255),
+		border: rgb(175, 196, 226), fg: rgb(19, 34, 67), muted: rgb(58, 77, 112),
+		accent: rgb(0, 96, 92), accentText: rgb(12, 57, 61), hover: rgb(225, 244, 252), soft: rgb(218, 233, 250),
 	}
 }
 func colors() palette {
@@ -94,15 +94,18 @@ func systemDark() bool {
 	return syscall.RegQueryValueEx(k, wide("AppsUseLightTheme"), nil, &typ, (*byte)(unsafe.Pointer(&value)), &sz) == nil && value == 0
 }
 func applyTheme() {
+	applyWindowGlass(hwnd)
+}
+func applyWindowGlass(window uintptr) {
 	var d uint32
 	if dark {
 		d = 1
 	}
-	dwm.Call(hwnd, 20, uintptr(unsafe.Pointer(&d)), 4)
+	dwm.Call(window, 20, uintptr(unsafe.Pointer(&d)), 4)
 	var corner uint32 = 2
-	dwm.Call(hwnd, 33, uintptr(unsafe.Pointer(&corner)), 4)
-	c := baseColors(dark).bg
-	dwm.Call(hwnd, 35, uintptr(unsafe.Pointer(&c)), 4)
+	dwm.Call(window, 33, uintptr(unsafe.Pointer(&corner)), 4)
+	var acrylic uint32 = 3 // DWMSBT_TRANSIENTWINDOW
+	dwm.Call(window, 38, uintptr(unsafe.Pointer(&acrylic)), 4)
 }
 func rc(x, y, w, h int) rect {
 	x += contentOffset
@@ -293,7 +296,7 @@ func invalidateParent(parts paintParts) {
 		{drawBody, railWidth, 100, 700, 540},
 		{drawSummary, railWidth + 31, 109, 638, 140},
 		{drawProgress, railWidth + 55, 238, 590, 7},
-		{drawDetail, railWidth + 36, 556, 630, 74},
+		{drawDetail, railWidth + 31, 556, 639, 82},
 		{drawCategoryHeader, railWidth + 32, 254, 636, 28},
 	}
 	for _, region := range regions {
@@ -347,13 +350,13 @@ func render(dc, graphics uintptr, parts paintParts) {
 	contentOffset = railWidth
 	defer func() { contentOffset = 0 }()
 	if parts&drawHeader != 0 {
-		fillRect(dc, 0, 0, 700, 100, p.bg)
+		glassCanvas(dc, 0, 0, 700, 100, p.bg)
 		shift := headingShift()
 		txt(dc, pageTitles[page], 32, 21+shift, 636, 51, titleFont, p.fg, 0)
 		txt(dc, pageSubtitles[page], 34, 76+shift, 630, 20, subFont, p.muted, 0)
 	}
 	if parts&drawBody != 0 {
-		fillRect(dc, 0, 100, 700, 540, p.bg)
+		glassCanvas(dc, 0, 100, 700, 540, p.bg)
 		if page == 4 {
 			renderSettings(dc, p)
 		} else {
@@ -380,9 +383,9 @@ func render(dc, graphics uintptr, parts paintParts) {
 	}
 }
 func renderSummary(dc uintptr, p palette) {
-	fillRect(dc, 31, 109, 638, 140, p.bg)
-	base, edge, title, muted, accent := summaryColors(p)
-	rounded(dc, 32, 110, 636, 138, 36, base, edge)
+	glassCanvas(dc, 31, 109, 638, 140, p.bg)
+	title, muted, accent := p.fg, p.muted, p.accent
+	glass(dc, 32, 110, 636, 138, 44, heroSurface, p.card)
 	label, value, note := "Espaço recuperável", "—", "Inicie uma análise para descobrir."
 	if scanned {
 		value = format(int64(summaryBytes))
@@ -400,8 +403,8 @@ func renderSummary(dc uintptr, p palette) {
 		note = headline
 	}
 	txt(dc, label, 57, 129, 375, 22, subFont, accent, 0)
-	txt(dc, value, 53, 151, 388, 62, bigFont, blend(base, title, .35+.65*statusMotion), 4|32)
-	txt(dc, note, 57, 214, 371, 20, smallFont, blend(base, muted, statusMotion), 0)
+	txt(dc, value, 53, 151, 388, 62, bigFont, blend(p.muted, title, .35+.65*statusMotion), 4|32)
+	txt(dc, note, 57, 214, 371, 20, smallFont, blend(p.muted, muted, .40+.60*statusMotion), 0)
 	iconKind, symbol, iconSize := iconSparkles, accent, 36
 	if busy {
 		iconKind = iconScan
@@ -409,29 +412,18 @@ func renderSummary(dc uintptr, p palette) {
 	if lastClean {
 		v := easeOut(completionMotion)
 		iconKind = iconCheck
-		symbol = blend(accent, rgb(173, 249, 168), v)
+		symbol = blend(accent, blend(rgb(20, 112, 67), rgb(173, 249, 168), themeMotion), v)
 		iconSize = 32 + int(math.Round(6*v))
 	}
-	drawSummaryMark(dc, iconKind, iconSize, base, symbol)
+	drawSummaryMark(dc, iconKind, iconSize, p, symbol)
 	if busy {
 		renderProgress(dc, p)
 	}
 }
-func summaryColors(p palette) (base, edge, title, muted, accent uint32) {
-	t := reveal()
-	return blend(p.bg, rgb(20, 39, 66), t), blend(p.bg, rgb(51, 88, 119), t),
-		blend(p.bg, rgb(245, 251, 255), t), blend(p.bg, rgb(168, 196, 217), t),
-		blend(p.bg, rgb(130, 249, 221), t)
-}
-func drawSummaryMark(dc uintptr, kind icon, size int, base, accent uint32) {
+func drawSummaryMark(dc uintptr, kind icon, size int, p palette, accent uint32) {
 	const cx, cy = 550, 178
-	for _, ring := range [...]struct {
-		diameter int
-		tint     float64
-	}{{110, .07}, {88, .12}, {66, .22}} {
-		d := ring.diameter
-		rounded(dc, cx-d/2, cy-d/2, d, d, d, blend(base, accent, ring.tint*.34), blend(base, accent, ring.tint))
-	}
+	glass(dc, cx-57, cy-57, 114, 114, 114, floatSurface, p.card)
+	glass(dc, cx-41, cy-41, 82, 82, 82, railSurface, p.card)
 	for _, dot := range [...]struct {
 		x, y, d int
 		light   float64
@@ -439,7 +431,7 @@ func drawSummaryMark(dc uintptr, kind icon, size int, base, accent uint32) {
 		{510, 141, 6, .75}, {588, 150, 4, .55}, {594, 200, 6, .70}, {502, 199, 4, .45},
 		{465, 172, 3, .30}, {625, 170, 3, .35}, {620, 197, 3, .25},
 	} {
-		c := blend(base, accent, dot.light)
+		c := blend(p.card, accent, dot.light)
 		rounded(dc, dot.x, dot.y, dot.d, dot.d, dot.d, c, c)
 	}
 	drawGlyph(dc, kind, cx-size/2, cy-size/2, size, accent)
@@ -451,15 +443,12 @@ func progressX() int {
 	return 56 + int(468*(.5-.5*math.Cos(progressPhase*2*math.Pi)))
 }
 func renderProgress(dc uintptr, p palette) {
-	base, _, _, _, accent := summaryColors(p)
-	// Clear the track itself, leaving the card outline and rounded corners in place.
-	fillRect(dc, 55, 238, 590, 6, base)
-	track := blend(base, accent, .16)
+	track := p.soft
 	rounded(dc, 56, 239, 588, 4, 4, track, track)
-	rounded(dc, progressX(), 239, 120, 4, 4, accent, accent)
+	rounded(dc, progressX(), 239, 120, 4, 4, p.accent, p.accent)
 }
 func renderCategoryHeader(dc uintptr, p palette) {
-	fillRect(dc, 32, 254, 636, 28, p.bg)
+	glassCanvas(dc, 32, 254, 636, 28, p.bg)
 	txt(dc, "Categorias", 34, 254, 260, 28, boldFont, p.fg, 4|32)
 	total, active := 0, 0
 	for i := range cats {
@@ -475,27 +464,26 @@ func renderCategoryHeader(dc uintptr, p palette) {
 func renderBody(dc uintptr, p palette) {
 	renderCategoryHeader(dc, p)
 	if page == 2 {
-		rounded(dc, 32, 411, 636, 95, 30, p.card, p.card)
+		glass(dc, 32, 411, 636, 95, 30, frostedSurface, p.card)
 		txt(dc, "Sobre a otimização", 52, 424, 590, 25, boldFont, p.fg, 0)
 		txt(dc, "Shaders são recriados conforme necessário. Não há garantia de FPS.", 52, 455, 590, 25, smallFont, p.muted, 0)
 	} else if page == 3 {
-		rounded(dc, 32, 359, 636, 116, 30, p.card, p.card)
+		glass(dc, 32, 359, 636, 116, 30, frostedSurface, p.card)
 		txt(dc, "Limpeza seletiva", 52, 375, 590, 26, boldFont, p.fg, 0)
 		txt(dc, "Somente arquivos em Temp sem alteração há pelo menos 7 dias.", 52, 407, 590, 25, smallFont, p.muted, 0)
 		txt(dc, "A categoria é opcional. Feche os programas antes de limpar.", 52, 434, 590, 25, smallFont, p.muted, 0)
 	} else if page == 1 {
-		rounded(dc, 32, 411, 636, 95, 30, p.card, p.card)
+		glass(dc, 32, 411, 636, 95, 30, frostedSurface, p.card)
 		txt(dc, "Seus dados ficam intactos", 52, 424, 590, 25, boldFont, p.fg, 0)
 		txt(dc, "O alvo são pastas conhecidas de cache, não cookies ou senhas.", 52, 455, 590, 25, smallFont, p.muted, 0)
 	}
-	rounded(dc, 32, 582, 636, 54, 28, p.card, p.border)
 }
 func renderDetail(dc uintptr, p palette) {
-	fillRect(dc, 36, 556, 630, 24, p.bg)
+	glassCanvas(dc, 31, 556, 639, 82, p.bg)
 	if detail != "" && (scanned || lastClean || busy) {
 		txt(dc, detail, 36, 556, 628, 24, smallFont, blend(p.bg, p.muted, statusMotion), 4|32)
 	}
-	fillRect(dc, 45, 592, 278, 33, p.card)
+	glass(dc, 32, 582, 636, 54, 30, railSurface, p.card)
 	rounded(dc, 54, 605, 8, 8, 8, p.accent, p.accent)
 	txt(dc, headline, 73, 592, 250, 33, subFont, p.fg, 4|32)
 }
@@ -535,6 +523,10 @@ func renderControl(d *drawItem, graphics uintptr) {
 	w := (int(d.R.R)*96 + dpi - 1) / dpi
 	h := (int(d.R.B)*96 + dpi - 1) / dpi
 	idx := controlIndex(id)
+	oldOrigin := glassOrigin
+	glassOrigin = glassControlPos[idx]
+	defer func() { glassOrigin = oldOrigin }()
+	glassUnderControl(dc, id, w, h, p)
 	motion := &uiControls[idx]
 	hover, press, en := motion.hover, math.Max(motion.press, motion.click*.65), motion.enabledAmount
 	if !motionAllowed {
@@ -553,9 +545,11 @@ func renderControl(d *drawItem, graphics uintptr) {
 	}
 	if id >= idCheck && id < idCheck+5 {
 		i := id - idCheck
-		fillRect(dc, 0, 0, w, h, p.bg)
 		bg := blend(p.card, p.hover, math.Max(hover*.60, press*.9))
-		rounded(dc, 1, 1, w-2, h-2, 22, bg, p.border)
+		glass(dc, 1, 1, w-2, h-2, 26, frostedSurface, bg)
+		if sheen := math.Max(hover*.52, press*.7); sheen > .03 {
+			glassOpacity(dc, 1, 1, w-2, h-2, 26, floatSurface, bg, sheen)
+		}
 		iconTile(dc, categoryIcons[i], 12, 8, 34, 22, bg, p.accent)
 		txt(dc, cats[i].name, 57, 5, w-253, 23, font, p.fg, 0)
 		descs := []string{"Chrome, Edge, Firefox, Brave e outros", "Cache DirectX", "NVIDIA, AMD e Intel", "Discord e variantes", "Sem alteração há mais de 7 dias"}
@@ -584,12 +578,10 @@ func renderControl(d *drawItem, graphics uintptr) {
 	}
 
 	bg := p.card
-	edge := p.border
 	fg := p.fg
 	label := "Analisar"
 	if id == idClean {
 		bg = p.accent
-		edge = p.accent
 		fg = p.accentText
 		label = "Limpar selecionados"
 	}
@@ -598,17 +590,17 @@ func renderControl(d *drawItem, graphics uintptr) {
 	}
 	if id == idClean {
 		bg = blend(bg, p.fg, hover*.08+press*.12)
-		edge = bg
 	} else {
 		bg = blend(bg, p.hover, math.Max(hover*.8, press))
-		edge = blend(edge, p.border, hover)
 	}
 	bg = blend(p.soft, bg, en)
-	edge = blend(p.border, edge, en)
 	fg = blend(p.muted, fg, en)
-	fillRect(dc, 0, 0, w, h, p.card)
 	inset := int(math.Round(press * 2))
-	rounded(dc, 1+inset, 1+inset, w-2-2*inset, h-2-2*inset, 19, bg, edge)
+	material := floatSurface
+	if id == idClean && en > .6 {
+		material = accentSurface
+	}
+	glass(dc, 1+inset, 1+inset, w-2-2*inset, h-2-2*inset, 36, material, bg)
 	kind, iconX := iconSearch, 28
 	if id == idClean {
 		kind, iconX = iconSparkles, 20

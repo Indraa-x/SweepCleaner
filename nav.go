@@ -12,6 +12,7 @@ const navHeight = 47
 const navFirstY = 116
 const navStride = 54
 const navSettingsY = 536
+const railPanelX, railPanelY, railPanelW, railPanelH = 15, 12, railWidth - 24, 616
 const idNav = 300
 const idMotion = 104
 
@@ -66,6 +67,7 @@ func layoutPage() {
 		visible := inPage(page, i)
 		if visible {
 			if rowPositions[i] != row {
+				glassControlPos[i].Y = int32(286 + row*54)
 				moveWindow.Call(h, scale(railWidth+32), scale(286+row*54), scale(636), scale(50), 0)
 				rowPositions[i] = row
 			}
@@ -101,15 +103,15 @@ func navigate(p int) {
 var rowPositions = [5]int{0, 1, 2, 3, 4}
 
 func drawRail(dc uintptr, p palette) {
-	fillRect(dc, 0, 0, railWidth, 640, p.sidebar)
+	glassCanvas(dc, 0, 0, railWidth, 640, p.sidebar)
+	glass(dc, railPanelX, railPanelY, railPanelW, railPanelH, 28, railSurface, p.sidebar)
 	if brandIcon != 0 {
 		drawIcon.Call(dc, scale(16), scale(30), brandIcon, scale(29), scale(29), 0, 0, 3)
 	}
 	txt(dc, "SweepCleaner", 51, 29, 106, 32, smallFont, p.fg, 4|32)
 	fillRect(dc, 17, 86, railWidth-34, 1, p.border)
 	fillRect(dc, 17, 508, railWidth-34, 1, p.border)
-	fillRect(dc, railWidth-1, 0, 1, 640, p.border)
-	txt(dc, "Versão 7.0", 21, 598, railWidth-40, 23, smallFont, p.muted, 4|32)
+	txt(dc, "Versão 7.1", 23, 595, railWidth-45, 23, smallFont, p.muted, 4|32)
 	drawRailIndicator(dc, p)
 }
 func indicatorY() int {
@@ -123,19 +125,17 @@ func indicatorY() int {
 	return int(math.Round(y)) + (navHeight-25)/2
 }
 func drawRailIndicator(dc uintptr, p palette) {
-	fillRect(dc, railPadding-6, 0, 5, 640, p.sidebar)
+	glassCanvas(dc, railPadding-6, 0, 5, 640, p.sidebar)
 	rounded(dc, railPadding-5, indicatorY(), 3, 25, 3, p.accent, p.accent)
 }
 func renderNav(d *drawItem, w, h int, p palette, hover, press float64, focus bool) {
 	i := int(d.ID) - idNav
 	dc := d.DC
-	fillRect(dc, 0, 0, w, h, p.sidebar)
 	a := navActive[i]
-	bg := blend(p.sidebar, blend(p.card, p.accent, .12), math.Max(hover*.48, a))
-	bg = blend(bg, p.hover, press*.6)
 	inset := int(math.Round(press * 2))
-	edge := blend(bg, p.border, a)
-	rounded(dc, 2+inset, 2+inset, w-4-2*inset, h-4-2*inset, 20, bg, edge)
+	if opacity := math.Max(a, hover*.73); opacity > .025 {
+		glassOpacity(dc, 2+inset, 2+inset, w-4-2*inset, h-4-2*inset, 30, floatSurface, p.hover, opacity)
+	}
 	fg := blend(p.muted, p.accent, a)
 	drawGlyph(dc, navIcons[i], 13+inset, (h-19)/2, 19, fg)
 	txt(dc, pages[i], 42, 0, w-48, h, smallFont, blend(p.muted, p.fg, a), 4|32)

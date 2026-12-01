@@ -138,20 +138,20 @@ func createSettingsControls() {
 }
 func renderSettings(dc uintptr, p palette) {
 	txt(dc, "Aparência", 36, 102, 620, 24, boldFont, p.fg, 0)
-	rounded(dc, 32, 126, 636, 122, 24, p.card, p.border)
+	glass(dc, 32, 126, 636, 122, 26, frostedSurface, p.card)
 	fillRect(dc, 94, 186, 548, 1, p.border)
 	txt(dc, "Preferências de limpeza", 36, 264, 620, 24, boldFont, p.fg, 0)
-	rounded(dc, 32, 288, 636, 122, 24, p.card, p.border)
+	glass(dc, 32, 288, 636, 122, 26, frostedSurface, p.card)
 	fillRect(dc, 94, 348, 548, 1, p.border)
-	rounded(dc, 32, 428, 636, 72, 24, p.card, p.border)
+	glass(dc, 32, 428, 636, 72, 30, frostedSurface, p.card)
 	iconTile(dc, iconShield, 46, 445, 36, 22, p.card, p.accent)
 	txt(dc, "Privacidade e segurança", 94, 439, 540, 24, boldFont, p.fg, 0)
 	txt(dc, "Análise local. Exclusão somente após sua confirmação.", 94, 466, 550, 22, smallFont, p.muted, 0)
-	rounded(dc, 32, 510, 636, 56, 24, p.card, p.border)
+	glass(dc, 32, 510, 636, 56, 26, frostedSurface, p.card)
 	renderSettingsDetail(dc, p)
 }
 func renderSettingsDetail(dc uintptr, p palette) {
-	fillRect(dc, 36, 578, 630, 23, p.bg)
+	glassCanvas(dc, 36, 578, 630, 23, p.bg)
 	if settingsError {
 		txt(dc, "Não foi possível salvar as preferências no disco.", 36, 578, 630, 23, smallFont, p.muted, 0)
 	}
@@ -162,9 +162,10 @@ func settingsControl(id int) bool {
 func renderSettingsControl(d *drawItem, w, h int, p palette, hover, press float64, focus bool) {
 	id := int(d.ID)
 	dc := d.DC
-	fillRect(dc, 0, 0, w, h, p.card)
 	bg := blend(p.card, p.hover, math.Max(hover*.7, press*.85))
-	rounded(dc, 0, 1, w, h-2, 18, bg, bg)
+	if opacity := math.Max(hover*.75, press); opacity > .025 {
+		glassOpacity(dc, 1, 1, w-2, h-2, 28, floatSurface, bg, opacity)
+	}
 	var label, desc string
 	kind := iconDisplay
 	toggle := -1
@@ -208,7 +209,7 @@ func renderSettingsControl(d *drawItem, w, h int, p palette, hover, press float6
 		rounded(dc, w-55+int(math.Round(v*float64(20-stretch))), (h-20)/2, 20+stretch, 20, 20, thumb, thumb)
 	} else if id == 103 {
 		label := []string{"Sistema", "Claro", "Escuro"}[themeMode]
-		rounded(dc, w-146, (h-34)/2, 134, 34, 34, p.soft, p.soft)
+		glass(dc, w-146, (h-34)/2, 134, 34, 34, floatSurface, p.soft)
 		txt(dc, label, w-141, 0, 105, h, subFont, p.fg, 1|4|32)
 		drawGlyph(dc, iconChevronDown, w-36, (h-16)/2, 16, p.muted)
 	} else {

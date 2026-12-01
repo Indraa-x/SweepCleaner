@@ -1,4 +1,10 @@
-# SweepCleaner 7.0
+# SweepCleaner 7.1
+
+O SweepCleaner 7.1 usa um fundo próprio para os temas claro e escuro. A navegação, o painel de análise, as listas, os ajustes e as ações usam uma versão desfocada desse fundo. Nas bordas, o renderizador desloca a amostra e aplica um reflexo para criar a refração. As superfícies respondem a ponteiro e clique, e as duas versões do material são armazenadas em memória para reaproveitar o desenho. A barra de título e os diálogos pedem o material acrílico nativo do Windows 11.
+
+O efeito interno usa a cena do SweepCleaner. A versão é um aplicativo nativo para Windows com visual próprio inspirado no Liquid Glass.
+
+## Interface introduzida na versão 7.0
 
 A versão 7.0 reorganiza a interface em uma barra lateral com rótulos, um painel de espaço recuperável e uma barra fixa de ações. O painel distingue os estados de espera, análise e limpeza concluída. As categorias mostram a seleção da página atual, e os temas claro e escuro usam uma nova paleta azul e verde-água.
 
@@ -45,7 +51,7 @@ Windows 11 x64, portátil, Go e Win32/GDI+. Nova barra lateral com cinco página
 ```powershell
 $env:GOOS='windows'; $env:GOARCH='amd64'; $env:CGO_ENABLED='0'
 $env:GO111MODULE='on'
-go build -trimpath -ldflags='-H windowsgui -s -w' -o SweepCleaner-7.0.exe .
+go build -trimpath -ldflags='-H windowsgui -s -w' -o SweepCleaner-7.1.exe .
 ```
 
 ## Validação das versões anteriores

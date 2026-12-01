@@ -1,4 +1,10 @@
-# SweepCleaner 6.8
+# SweepCleaner 6.9
+
+A interface usa Inter 4.1 em títulos, valores, textos, navegação, botões e no conteúdo das janelas de confirmação. Os pesos Regular e SemiBold são carregados pelo próprio executável, sem instalar fontes no Windows. A barra de título nativa segue a tipografia do sistema.
+
+A fonte Inter foi fornecida pelo [projeto oficial](https://github.com/rsms/inter/releases/tag/v4.1) e é redistribuída sob a SIL Open Font License 1.1, incluída em `fonts/LICENSE.txt` e no executável. A licença embutida pode ser consultada com `SweepCleaner-6.9.exe --font-license`.
+
+## Ícones introduzidos na versão 6.8
 
 A versão 6.8 redesenha os ícones em uma grade comum, com traços ajustados ao tamanho e às cores do tema. O painel usa símbolos distintos para espaço recuperável, análise em andamento e limpeza concluída. A navegação, as categorias, os ajustes, a seção de privacidade e os botões de ação também receberam novos símbolos. O ícone usado pelo Windows vem incorporado em seis tamanhos.
 
@@ -33,7 +39,7 @@ Windows 11 x64, portátil, Go e Win32/GDI+. Nova barra lateral com cinco página
 ```powershell
 $env:GOOS='windows'; $env:GOARCH='amd64'; $env:CGO_ENABLED='0'
 $env:GO111MODULE='on'
-go build -trimpath -ldflags='-H windowsgui -s -w' -o SweepCleaner-6.8.exe .
+go build -trimpath -ldflags='-H windowsgui -s -w' -o SweepCleaner-6.9.exe .
 ```
 
 ## Validação das versões anteriores

@@ -30,7 +30,6 @@ var (
 	pSend      = user32.NewProc("SendMessageW")
 	pSetText   = user32.NewProc("SetWindowTextW")
 	pEnable    = user32.NewProc("EnableWindow")
-	pMessage   = user32.NewProc("MessageBoxW")
 	pDPI       = user32.NewProc("SetProcessDPIAware")
 	pGetDPI    = user32.NewProc("GetDpiForSystem")
 	pIcon      = user32.NewProc("LoadIconW")
@@ -161,10 +160,6 @@ func control(class, text string, style uintptr, x, y, w, h, id int, f uintptr) u
 	pSend.Call(r, wmSetFont, f, 1)
 	return r
 }
-func makeFont(size, weight int) uintptr {
-	r, _, _ := pFont.Call(uintptr(-int32(size*dpi/96)), 0, 0, 0, uintptr(weight), 0, 0, 0, 1, 0, 0, 5, 0, uintptr(unsafe.Pointer(wide("Segoe UI Variable Text"))))
-	return r
-}
 func format(n int64) string {
 	if n < 1024 {
 		return fmt.Sprintf("%d B", n)
@@ -206,7 +201,7 @@ func createUI() {
 	titleFont = makeFont(34, 600)
 	boldFont = makeFont(16, 600)
 	bigFont = makeFont(48, 600)
-	smallFont = makeFont(13, 400)
+	smallFont = subFont
 	for i, n := range pages {
 		y := 112 + i*72
 		if i == 4 {
@@ -265,8 +260,7 @@ func startClean() {
 		return
 	}
 	q := fmt.Sprintf("Remover %d arquivos de cache (%s estimados)?\n\nFeche os aplicativos antes de continuar. Arquivos bloqueados ou alterados serão ignorados. A exclusão é permanente.", len(list), format(bytes))
-	v, _, _ := pMessage.Call(hwnd, uintptr(unsafe.Pointer(wide(q))), uintptr(unsafe.Pointer(wide("Confirmar limpeza"))), 0x34|0x100)
-	if v != 6 {
+	if !showAppDialog(hwnd, "Confirmar limpeza", q, "Limpar") {
 		return
 	}
 	busy = true
@@ -360,7 +354,7 @@ func proc(h uintptr, m uint32, w, l uintptr) uintptr {
 		return 0
 	case wmClose:
 		if busy {
-			pMessage.Call(h, uintptr(unsafe.Pointer(wide("Aguarde a operação terminar antes de fechar."))), uintptr(unsafe.Pointer(wide(appName))), 0x40)
+			showAppDialog(h, appName, "Aguarde a operação terminar antes de fechar.", "")
 			return 0
 		}
 		pDestroy.Call(h)
@@ -529,7 +523,13 @@ func clean(list []candidate) result {
 	return r
 }
 func main() {
+	if len(os.Args) == 2 && os.Args[1] == "--font-license" {
+		fmt.Print(interLicense)
+		return
+	}
 	runtime.LockOSThread()
+	loadAppFonts()
+	defer releaseAppFonts()
 	initSmooth()
 	defer endSmooth()
 	defer parentBuffer.release()

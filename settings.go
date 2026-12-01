@@ -7,7 +7,6 @@ import (
 	"math"
 	"os"
 	"path/filepath"
-	"unsafe"
 )
 
 const (
@@ -111,8 +110,7 @@ func changeSettings(id int) {
 		rememberSelection = !rememberSelection
 	case idReset:
 		q := "Restaurar tema, movimento e preferências de análise? Nenhum arquivo de cache será excluído."
-		v, _, _ := pMessage.Call(hwnd, uintptr(unsafe.Pointer(wide(q))), uintptr(unsafe.Pointer(wide("Restaurar padrões"))), 0x34|0x100)
-		if v != 6 {
+		if !showAppDialog(hwnd, "Restaurar padrões", q, "Restaurar") {
 			return
 		}
 		themeMode = 0
@@ -151,7 +149,7 @@ func renderSettings(dc uintptr, p palette) {
 	txt(dc, "Análise local. Exclusão somente após sua confirmação.", 94, 466, 550, 22, smallFont, p.muted, 0)
 	rounded(dc, 32, 510, 636, 56, 26, p.card, p.card)
 	renderSettingsDetail(dc, p)
-	txt(dc, "SweepCleaner  •  6.8", 36, 605, 630, 24, smallFont, p.muted, 0)
+	txt(dc, "SweepCleaner  •  6.9", 36, 605, 630, 24, smallFont, p.muted, 0)
 }
 func renderSettingsDetail(dc uintptr, p palette) {
 	fillRect(dc, 36, 578, 630, 23, p.bg)

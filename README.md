@@ -1,5 +1,10 @@
 # SweepCleaner 7.6
 
+Aplicativo portátil para Windows 11 x64. Analisa caches conhecidos e permite escolher o que limpar, com confirmação antes da exclusão. Também inclui controle reversível da prioridade de CPU de aplicativos em segundo plano.
+
+- [Baixar o SweepCleaner 7.6 para Windows x64](https://github.com/Indraa-x/SweepCleaner/releases/download/v7.6/SweepCleaner-7.6.exe)
+- [Ver todas as versões e o código-fonte de cada release](https://github.com/Indraa-x/SweepCleaner/releases)
+
 A janela inicial se ajusta à área útil da tela. O modo de eficiência volta ao estado normal da interface assim que a sessão selecionada termina. O vidro local deixa de excluir a janela de capturas quando ela fica parcialmente fora do monitor e retoma o desfoque quando volta à área visível.
 
 ## Otimizações introduzidas na versão 7.5
@@ -32,7 +37,7 @@ O teste no Windows comparou dois estados de uma janela sintética colocada atrá
 
 A interface usa Inter 4.1 em títulos, valores, textos, navegação, botões e no conteúdo das janelas de confirmação. Os pesos Regular e SemiBold são carregados pelo próprio executável, sem instalar fontes no Windows. A barra de título nativa segue a tipografia do sistema.
 
-A fonte Inter foi fornecida pelo [projeto oficial](https://github.com/rsms/inter/releases/tag/v4.1) e é redistribuída sob a SIL Open Font License 1.1, incluída em `fonts/LICENSE.txt` e no executável. A licença embutida pode ser consultada com `SweepCleaner-6.9.exe --font-license`.
+A fonte Inter foi fornecida pelo [projeto oficial](https://github.com/rsms/inter/releases/tag/v4.1) e é redistribuída sob a SIL Open Font License 1.1, incluída em `fonts/LICENSE.txt` e no executável. A licença embutida pode ser consultada com `SweepCleaner-7.6.exe --font-license`.
 
 ## Ícones introduzidos na versão 6.8
 
@@ -86,3 +91,4 @@ Ajustes agrupados, controles de linha completa com ícones, interruptores animad
 
 ## Novidades 6.6 — Motion refinado
 Transições de conteúdo de 260 ms, entrada de 320 ms, deslocamento sutil do título, indicador lateral deslizante, feedback de clique e interruptores com leve deformação. A conclusão da limpeza recebe um símbolo animado; o contador e o progresso anteriores permanecem. Buffers GDI reutilizados para evitar criar bitmaps a cada pintura. Atualização por mensagens de entrada, temporizador de 16 ms durante animações e verificação de 80 ms em repouso. Respeita a redução de movimento; 60 FPS é uma meta, não uma medição. Lógica de limpeza e preferências preservadas. Compilação cruzada concluída; sem teste visual, benchmark ou execução em Windows real.
+
